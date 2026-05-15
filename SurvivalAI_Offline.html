@@ -1,0 +1,1746 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#051a10">
+<title>Survival AI - Offline Companion</title>
+<style>
+:root{--bg:#050a06;--surface:#0f1f14;--surface2:#1a3322;--accent:#00e676;--accent2:#00bfa5;--danger:#ff5252;--warning:#ffd740;--info:#448aff;--text:#e8f5e9;--text2:#a5d6a7;--border:#1b5e20}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Oxygen,Ubuntu,Cantarell,sans-serif}
+#loader{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999;transition:opacity .5s}
+#loader h1{color:var(--accent);margin:0 0 10px;font-size:1.5rem;letter-spacing:2px}
+#loader p{color:var(--text2);font-size:.9rem;margin:0 0 20px}
+.loader-bar{width:200px;height:4px;background:var(--surface2);border-radius:2px;overflow:hidden}
+.loader-bar div{height:100%;width:0%;background:var(--accent);animation:load 2s ease-in-out infinite}
+@keyframes load{0%{width:0%;margin-left:0%}50%{width:100%;margin-left:0%}100%{width:0%;margin-left:100%}}
+#app{display:flex;flex-direction:column;height:100vh;width:100vw}
+header{background:var(--surface);border-bottom:1px solid var(--border);padding:10px 16px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+header h1{font-size:1.1rem;margin:0;color:var(--accent);display:flex;align-items:center;gap:8px}
+header .status{display:flex;gap:8px;align-items:center}
+.badge{font-size:.65rem;padding:2px 6px;border-radius:4px;background:var(--surface2);color:var(--text2);border:1px solid var(--border)}
+.badge.online{background:rgba(0,230,118,.15);color:var(--accent);border-color:var(--accent)}
+.badge.offline{background:rgba(255,82,82,.15);color:var(--danger);border-color:var(--danger)}
+main{flex:1;overflow:hidden;position:relative}
+.tab{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;display:none;padding:12px}
+.tab.active{display:block}
+nav{background:var(--surface);border-top:1px solid var(--border);display:flex;justify-content:space-around;padding:6px 0;flex-shrink:0}
+nav button{background:none;border:none;color:var(--text2);font-size:.65rem;display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 8px;cursor:pointer;transition:.2s;flex:1}
+nav button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+nav button.active{color:var(--accent)}
+nav button:active{transform:scale(.95)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:10px}
+.card h3{margin:0 0 8px;font-size:1rem;color:var(--accent2);display:flex;align-items:center;gap:6px}
+.card p{margin:0;font-size:.85rem;color:var(--text2);line-height:1.5}
+.tag{display:inline-block;font-size:.7rem;padding:2px 8px;border-radius:12px;margin:4px 4px 0 0;font-weight:600}
+.tag.safe{background:rgba(0,230,118,.15);color:var(--accent)}
+.tag.danger{background:rgba(255,82,82,.15);color:var(--danger)}
+.tag.warn{background:rgba(255,215,64,.15);color:var(--warning)}
+.tag.info{background:rgba(68,138,255,.15);color:var(--info)}
+#scanner-view{position:relative;width:100%;aspect-ratio:4/3;background:#000;border-radius:10px;overflow:hidden;border:1px solid var(--border)}
+#scanner-view video{width:100%;height:100%;object-fit:cover}
+#scanner-view canvas{display:none}
+.scanner-overlay{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:12px;pointer-events:none}
+.scanner-controls{display:flex;gap:10px;justify-content:center;margin-top:10px}
+.btn{background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:10px 18px;border-radius:8px;font-size:.85rem;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:.2s}
+.btn:active{transform:scale(.96)}
+.btn.primary{background:var(--accent);color:#000;border-color:var(--accent);font-weight:700}
+.btn.danger{background:var(--danger);color:#fff;border-color:var(--danger)}
+.btn.block{width:100%;justify-content:center}
+#ai-results{margin-top:12px}
+.ai-guess{background:var(--surface2);border-left:3px solid var(--accent);padding:10px 14px;border-radius:0 8px 8px 0;margin-bottom:8px}
+.ai-guess h4{margin:0 0 4px;font-size:.95rem}
+.ai-guess .confidence{font-size:.75rem;color:var(--text2)}
+.disclaimer{background:rgba(255,82,82,.1);border:1px solid var(--danger);border-radius:8px;padding:10px;font-size:.8rem;color:var(--danger);margin:10px 0}
+.disclaimer strong{display:block;margin-bottom:4px}
+.wiki-search{position:sticky;top:0;background:var(--bg);padding:4px 0 10px;z-index:10}
+.wiki-search input{width:100%;padding:10px 14px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:.9rem;outline:none}
+.wiki-search input:focus{border-color:var(--accent)}
+.wiki-cats{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;margin-bottom:6px;scrollbar-width:none}
+.wiki-cats::-webkit-scrollbar{display:none}
+.wiki-cats button{white-space:nowrap;padding:6px 12px;border-radius:20px;border:1px solid var(--border);background:var(--surface);color:var(--text2);font-size:.8rem;cursor:pointer}
+.wiki-cats button.active{background:var(--accent);color:#000;border-color:var(--accent);font-weight:700}
+.wiki-item{cursor:pointer;transition:.2s}
+.wiki-item:active{transform:scale(.99)}
+.wiki-detail{display:none;margin-top:8px;padding-top:8px;border-top:1px solid var(--border)}
+.wiki-item.expanded .wiki-detail{display:block}
+.wiki-detail ul{margin:6px 0;padding-left:18px;font-size:.85rem;color:var(--text2)}
+.wiki-detail li{margin-bottom:4px}
+#map-container{position:absolute;inset:0}
+.map-controls{position:absolute;top:10px;right:10px;z-index:500;display:flex;flex-direction:column;gap:6px}
+.map-controls .btn{padding:8px;border-radius:50%;width:40px;height:40px;justify-content:center;background:var(--surface)}
+.map-panel{position:absolute;bottom:0;left:0;right:0;background:var(--surface);border-top:1px solid var(--border);padding:12px;max-height:40%;overflow-y:auto;z-index:500;transition:transform .3s}
+.map-panel.hidden{transform:translateY(100%)}
+.tools-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.tool-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:16px;text-align:center;cursor:pointer}
+.tool-card svg{width:32px;height:32px;stroke:var(--accent);margin-bottom:8px;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tool-card h4{margin:0 0 4px;font-size:.9rem;color:var(--text)}
+.tool-card p{margin:0;font-size:.75rem;color:var(--text2)}
+.tool-panel{display:none}
+.tool-panel.active{display:block}
+.compass-ring{width:220px;height:220px;border-radius:50%;border:3px solid var(--accent);margin:20px auto;position:relative;background:radial-gradient(circle,var(--surface2) 0%,var(--surface) 100%);box-shadow:0 0 20px rgba(0,230,118,.1)}
+.compass-needle{position:absolute;top:50%;left:50%;width:4px;height:90px;background:linear-gradient(to top,var(--danger) 50%,var(--text) 50%);transform-origin:center center;transform:translate(-50%,-100%) rotate(0deg);transition:transform .3s ease-out;border-radius:2px}
+.compass-center{position:absolute;top:50%;left:50%;width:14px;height:14px;background:var(--accent);border-radius:50%;transform:translate(-50%,-50%);border:2px solid var(--bg)}
+.compass-label{position:absolute;font-size:.8rem;font-weight:700;color:var(--text2)}
+.compass-label.n{top:8px;left:50%;transform:translateX(-50%);color:var(--danger)}
+.compass-label.e{right:8px;top:50%;transform:translateY(-50%)}
+.compass-label.s{bottom:8px;left:50%;transform:translateX(-50%)}
+.compass-label.w{left:8px;top:50%;transform:translateY(-50%)}
+.step-display{text-align:center;padding:20px}
+.step-count{font-size:4rem;font-weight:700;color:var(--accent);line-height:1}
+.step-label{font-size:.9rem;color:var(--text2);margin-top:8px}
+.step-stats{display:flex;justify-content:space-around;margin-top:20px}
+.step-stat h5{margin:0;font-size:1.2rem;color:var(--text)}
+.step-stat span{font-size:.75rem;color:var(--text2)}
+.sos-screen{position:fixed;inset:0;background:#fff;z-index:9998;display:none;animation:sos-flash 1s infinite}
+@keyframes sos-flash{0%,100%{opacity:1}50%{opacity:0}}
+.level-bubble{width:200px;height:200px;border-radius:50%;border:2px solid var(--accent);margin:20px auto;position:relative;background:var(--surface2);overflow:hidden}
+.level-bubble::after{content:'';position:absolute;top:50%;left:50%;width:2px;height:100%;background:rgba(0,230,118,.2);transform:translate(-50%,-50%)}
+.level-bubble::before{content:'';position:absolute;top:50%;left:50%;width:100%;height:2px;background:rgba(0,230,118,.2);transform:translate(-50%,-50%)}
+.level-dot{position:absolute;width:20px;height:20px;background:var(--accent);border-radius:50%;top:50%;left:50%;transform:translate(-50%,-50%);box-shadow:0 0 10px var(--accent);transition:.1s}
+.notes-area{width:100%;height:200px;background:var(--surface);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:10px;font-size:.9rem;resize:vertical}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:9990;display:none;align-items:center;justify-content:center;padding:20px}
+.modal.active{display:flex}
+.modal-content{background:var(--surface);border:1px solid var(--border);border-radius:12px;max-width:500px;width:100%;max-height:80vh;overflow-y:auto;padding:20px}
+.modal-content h2{margin:0 0 12px;color:var(--accent);font-size:1.2rem}
+.modal-content p{font-size:.85rem;color:var(--text2);line-height:1.5}
+.modal-close{margin-top:16px}
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--surface2);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--border)}
+.hidden{display:none!important}
+.text-center{text-align:center}
+.mt-1{margin-top:8px}
+.mt-2{margin-top:16px}
+.mb-1{margin-bottom:8px}
+.priority-card{background:var(--surface2);border-left:4px solid var(--accent);border-radius:0 8px 8px 0;padding:12px 14px;margin-bottom:8px}
+.priority-card h4{margin:0 0 4px;font-size:.9rem;color:var(--accent)}
+.priority-card p{margin:0;font-size:.82rem;color:var(--text2);line-height:1.5}
+.rule-of-3{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.rule-box{background:var(--surface2);border-radius:8px;padding:10px;text-align:center}
+.rule-box .rtime{font-size:1.4rem;font-weight:700;color:var(--accent)}
+.rule-box .rlabel{font-size:.72rem;color:var(--text2);margin-top:4px;line-height:1.3}
+.knot-ascii{font-family:monospace;font-size:.75rem;background:var(--surface2);padding:8px 10px;border-radius:6px;color:var(--accent);white-space:pre;overflow-x:auto;line-height:1.4}
+.signal-code{display:flex;gap:4px;align-items:center;margin:10px 0;flex-wrap:wrap}
+.signal-dot{width:12px;height:12px;background:var(--accent);border-radius:50%;flex-shrink:0}
+.signal-dash{width:30px;height:12px;background:var(--accent);border-radius:6px;flex-shrink:0}
+.signal-space{width:14px;flex-shrink:0}
+.water-method{background:var(--surface2);border-radius:8px;padding:12px;margin-bottom:8px}
+.water-method h4{margin:0 0 6px;font-size:.88rem;color:var(--accent2)}
+.star-diagram{font-family:monospace;background:var(--surface2);padding:12px;border-radius:8px;color:var(--accent);white-space:pre;font-size:.78rem;line-height:1.5;text-align:center}
+.fire-method{background:var(--surface2);border-radius:8px;padding:11px 12px;margin-bottom:8px;border-left:3px solid var(--warning)}
+.fire-method h4{margin:0 0 6px;font-size:.88rem;color:var(--warning)}
+</style>
+</head>
+<body>
+
+<div id="loader">
+  <h1>SURVIVAL AI</h1>
+  <p>Loading offline systems...</p>
+  <div class="loader-bar"><div></div></div>
+  <p id="load-text" style="margin-top:12px;font-size:.75rem;color:var(--text2)">Initializing database</p>
+</div>
+
+<div class="modal active" id="disclaimer-modal">
+  <div class="modal-content">
+    <h2>⚠️ Survival Disclaimer</h2>
+    <p><strong>This app is a field reference only.</strong></p>
+    <p>The AI visual scanner uses general object recognition and <strong>cannot reliably distinguish edible plants from deadly poisonous lookalikes</strong>. Never consume anything based solely on AI identification.</p>
+    <p>Always cross-reference multiple field guides, consult local experts, and when in doubt, do not eat. The creators assume no liability for survival decisions.</p>
+    <p style="margin-top:10px"><strong>Offline use:</strong> Open this app once online to download the AI model and cache map tiles. After that, everything works without signal.</p>
+    <button class="btn primary block modal-close" onclick="document.getElementById('disclaimer-modal').classList.remove('active')">I Understand — Enter App</button>
+  </div>
+</div>
+
+<div id="app">
+  <header>
+    <h1>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+      SURVIVAL AI
+    </h1>
+    <div class="status">
+      <span class="badge" id="net-badge">...</span>
+      <span class="badge" id="ai-badge">AI: Standby</span>
+    </div>
+  </header>
+
+  <main>
+    <section id="tab-scanner" class="tab active">
+      <div id="scanner-view">
+        <video id="cam-video" autoplay playsinline muted></video>
+        <canvas id="cam-canvas"></canvas>
+        <div class="scanner-overlay">
+          <div style="text-align:center"><span class="badge" id="cam-hint" style="background:rgba(0,0,0,.5);color:#fff;border:none">Point camera at subject</span></div>
+          <div style="border:2px solid var(--accent);border-radius:8px;margin:20px;opacity:.6"></div>
+        </div>
+        <div id="cam-start-overlay" style="position:absolute;inset:0;background:rgba(0,0,0,.85);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;border-radius:10px">
+          <div style="font-size:2.5rem">📷</div>
+          <p style="color:var(--text);font-size:.95rem;margin:0;text-align:center;padding:0 20px">Camera access needed for AI scanning</p>
+          <button class="btn primary" onclick="App.scanner.startCamUser()">Enable Camera</button>
+          <p id="cam-error-msg" style="color:var(--danger);font-size:.8rem;margin:0;text-align:center;padding:0 20px;display:none"></p>
+        </div>
+      </div>
+      <div class="scanner-controls">
+        <button class="btn primary" id="btn-snap" onclick="App.scanner.analyze()">📷 Analyze</button>
+        <button class="btn" onclick="App.scanner.toggleTorch()">🔦 Torch</button>
+        <button class="btn" onclick="App.scanner.switchCam()">🔄 Flip</button>
+      </div>
+      <div class="disclaimer">
+        <strong>⚠️ AI IDENTIFICATION IS NOT DEFINITIVE</strong><br>
+        Always verify against the survival wiki before consuming or touching anything. When in doubt, leave it alone.
+      </div>
+      <div id="ai-results"></div>
+      <div class="card" style="margin-top:12px">
+        <h3>Manual ID Guides</h3>
+        <p style="font-size:.8rem;color:var(--text2);margin-bottom:8px">If AI is uncertain, use these visual keys:</p>
+        <div style="display:flex;flex-wrap:wrap;gap:6px">
+          <button class="btn" onclick="App.wiki.openCategory('plants')">🌿 Plants</button>
+          <button class="btn" onclick="App.wiki.openCategory('animals')">🦌 Animals</button>
+          <button class="btn" onclick="App.wiki.openCategory('danger')">☠️ Dangerous</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-wiki" class="tab">
+      <div class="wiki-search">
+        <input type="text" id="wiki-search-input" placeholder="Search survival knowledge..." oninput="App.wiki.search(this.value)">
+        <div class="wiki-cats">
+          <button class="active" onclick="App.wiki.filter('all',this)">All</button>
+          <button onclick="App.wiki.filter('plants',this)">Plants</button>
+          <button onclick="App.wiki.filter('animals',this)">Animals</button>
+          <button onclick="App.wiki.filter('shelter',this)">Shelter</button>
+          <button onclick="App.wiki.filter('food',this)">Food/Water</button>
+          <button onclick="App.wiki.filter('farming',this)">Farming</button>
+          <button onclick="App.wiki.filter('medical',this)">Medical</button>
+          <button onclick="App.wiki.filter('foraging',this)">Foraging</button>
+          <button onclick="App.wiki.filter('husbandry',this)">Animals Care</button>
+          <button onclick="App.wiki.filter('fire',this)">Fire</button>
+          <button onclick="App.wiki.filter('trapping',this)">Trapping</button>
+          <button onclick="App.wiki.filter('fishing',this)">Fishing</button>
+          <button onclick="App.wiki.filter('navigation',this)">Navigation</button>
+          <button onclick="App.wiki.filter('weather',this)">Weather</button>
+        </div>
+      </div>
+      <div id="wiki-offline-guide"></div><div id="wiki-list"></div>
+    </section>
+
+    <section id="tab-map" class="tab" style="padding:0">
+      <div id="map-container"></div>
+      <div class="map-controls">
+        <button class="btn" onclick="App.map.locate()" title="GPS">📍</button>
+        <button class="btn" onclick="App.map.addWaypoint()" title="Add Waypoint">🚩</button>
+        <button class="btn" onclick="App.map.toggleTrack()" title="Record Track">⏺</button>
+        <button class="btn" onclick="App.map.clearCachePrompt()" title="Cache Area">💾</button>
+      </div>
+      <div class="map-panel hidden" id="map-panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <h3 style="margin:0;font-size:.95rem;color:var(--accent)">Navigation</h3>
+          <button class="btn" style="padding:4px 8px;font-size:.7rem" onclick="App.map.closePanel()">Close</button>
+        </div>
+        <div id="map-info" style="font-size:.85rem;color:var(--text2)">
+          <p>Tap the map or use GPS button to navigate.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-tools" class="tab">
+      <div id="tools-menu" class="tools-grid">
+        <div class="tool-card" onclick="App.tools.show('compass')">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M16.2 7.8l-4.2 4.2-4.2-4.2"/><path d="M12 12v9"/></svg>
+          <h4>Compass</h4>
+          <p>Digital bearing</p>
+        </div>
+        <div class="tool-card" onclick="App.tools.show('steps')">
+          <svg viewBox="0 0 24 24"><path d="M13 4v6m0 0l4-4m-4 4L9 6"/><path d="M5 16l4-4 3 3 4-4 3 3"/></svg>
+          <h4>Step Counter</h4>
+          <p>Distance & tracking</p>
+        </div>
+        <div class="tool-card" onclick="App.tools.show('sos')">
+          <svg viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+          <h4>SOS Signal</h4>
+          <p>Visual & audio beacon</p>
+        </div>
+        <div class="tool-card" onclick="App.tools.show('level')">
+          <svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M12 10v4"/></svg>
+          <h4>Bubble Level</h4>
+          <p>For shelter building</p>
+        </div>
+        <div class="tool-card" onclick="App.tools.show('notes')">
+          <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></svg>
+          <h4>Field Notes</h4>
+          <p>Save observations</p>
+        </div>
+        <div class="tool-card" onclick="App.tools.show('solar')">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v2m0 18v2M4.22 4.22l1.42 1.42m12.72 12.72l1.42 1.42M1 12h2m18 0h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+          <h4>Solar Compass</h4>
+          <p>Shadow stick method</p>
+        </div>
+        <div class="tool-card" onclick="App.tools.show('priorities')">
+          <svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+          <h4>Priorities</h4>
+          <p>Rule of 3s &amp; STOP</p>
+        </div>
+        <div class="tool-card" onclick="App.tools.show('water')">
+          <svg viewBox="0 0 24 24"><path d="M12 2.69l5.66 5.66a8 8 0 11-11.31 0z"/></svg>
+          <h4>Water Safety</h4>
+          <p>Purify &amp; procure</p>
+        </div>
+        <div class="tool-card" onclick="App.tools.show('fire')">
+          <svg viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0011 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 11-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 002.5 2.5z"/></svg>
+          <h4>Fire Starting</h4>
+          <p>Multiple methods</p>
+        </div>
+        <div class="tool-card" onclick="App.tools.show('signal')">
+          <svg viewBox="0 0 24 24"><path d="M3 11l19-9-9 19-2-8-8-2z"/></svg>
+          <h4>Signal &amp; Rescue</h4>
+          <p>How to be found</p>
+        </div>
+        <div class="tool-card" onclick="App.tools.show('knots')">
+          <svg viewBox="0 0 24 24"><path d="M5 12s2.545-5 7-5c4.454 0 7 5 7 5s-2.546 5-7 5c-4.455 0-7-5-7-5z"/><circle cx="12" cy="12" r="3"/></svg>
+          <h4>Knots Guide</h4>
+          <p>6 essential knots</p>
+        </div>
+        <div class="tool-card" onclick="App.tools.show('triage')">
+          <svg viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+          <h4>Triage</h4>
+          <p>Injury assessment</p>
+        </div>
+        <div class="tool-card" onclick="App.tools.show('stars')">
+          <svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          <h4>Star Navigation</h4>
+          <p>Navigate by night sky</p>
+        </div>
+        <div class="tool-card" onclick="App.tools.show('weather')">
+          <svg viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 110-14h.5A5.5 5.5 0 0121 8.5v.5a3 3 0 01-3 3h-1.5"/></svg>
+          <h4>Weather Signs</h4>
+          <p>Natural prediction</p>
+        </div>
+      </div>
+
+      <div id="tool-compass" class="tool-panel">
+        <button class="btn" style="margin-bottom:12px" onclick="App.tools.show('menu')">← Back</button>
+        <div id="compass-enable-box" style="text-align:center;padding:16px 20px;background:var(--surface2);border-radius:10px;margin-bottom:12px;display:none">
+          <p style="margin:0 0 10px;font-size:.9rem;color:var(--text2)">Compass requires sensor permission on this device.</p>
+          <button class="btn primary" onclick="App.compass.requestPermission()">Enable Compass</button>
+        </div>
+        <div class="compass-ring">
+          <div class="compass-label n">N</div>
+          <div class="compass-label e">E</div>
+          <div class="compass-label s">S</div>
+          <div class="compass-label w">W</div>
+          <div class="compass-needle" id="compass-needle"></div>
+          <div class="compass-center"></div>
+        </div>
+        <div class="text-center mt-1">
+          <div style="font-size:2rem;font-weight:700;color:var(--accent)" id="compass-deg">---°</div>
+          <div style="font-size:.85rem;color:var(--text2)" id="compass-dir">Waiting for sensor...</div>
+        </div>
+        <p class="text-center" style="font-size:.75rem;color:var(--text2);padding:0 20px">Hold device flat and away from metal. Calibrate by moving in a figure-8 if inaccurate.</p>
+      </div>
+
+      <div id="tool-steps" class="tool-panel">
+        <button class="btn" style="margin-bottom:12px" onclick="App.tools.show('menu')">← Back</button>
+        <div class="step-display">
+          <div class="step-count" id="step-count">0</div>
+          <div class="step-label">Steps Today</div>
+          <div class="step-stats">
+            <div class="step-stat"><h5 id="step-km">0.0</h5><span>km</span></div>
+            <div class="step-stat"><h5 id="step-cal">0</h5><span>kcal</span></div>
+            <div class="step-stat"><h5 id="step-time">0:00</h5><span>active</span></div>
+          </div>
+        </div>
+        <div style="display:flex;gap:10px;justify-content:center;margin-top:16px">
+          <button class="btn primary" id="btn-step-start" onclick="App.steps.start()">Start</button>
+          <button class="btn" onclick="App.steps.reset()">Reset</button>
+        </div>
+        <p class="text-center mt-1" style="font-size:.75rem;color:var(--text2)">Uses accelerometer. Keep device in pocket or hold while walking.</p>
+      </div>
+
+      <div id="tool-sos" class="tool-panel">
+        <button class="btn" style="margin-bottom:12px" onclick="App.tools.show('menu')">← Back</button>
+        <div class="card" style="border-color:var(--danger);text-align:center">
+          <h3 style="color:var(--danger)">Emergency SOS</h3>
+          <div style="font-size:.8rem;color:var(--warning);margin-bottom:10px">3 short · 3 long · 3 short flashes</div>
+          <button class="btn danger block" id="btn-sos" onclick="App.sos.toggle()">ACTIVATE SOS FLASH</button>
+        </div>
+        <div class="card">
+          <h3>Your GPS Coordinates</h3>
+          <div id="sos-gps-box" style="background:var(--surface2);border-radius:8px;padding:12px;font-family:monospace;font-size:.9rem;color:var(--accent);text-align:center;min-height:44px;display:flex;align-items:center;justify-content:center">Tap button to get location</div>
+          <button class="btn primary block mt-1" onclick="App.sos.getCoords()">📍 Get My Coordinates</button>
+          <p style="font-size:.75rem;color:var(--text2);margin-top:6px;text-align:center">Read these to rescuers. Take a screenshot.</p>
+        </div>
+        <div class="card">
+          <h3>Audio Beacon</h3>
+          <p style="font-size:.8rem;color:var(--text2);margin-bottom:8px">3 tones = international distress. Blow whistle in same pattern.</p>
+          <button class="btn primary block" onclick="App.sos.whistle()">🔊 Play 3-Tone Beacon</button>
+        </div>
+        <div class="card">
+          <h3>If You Have Signal — Call These</h3>
+          <div style="font-size:.9rem;color:var(--text);line-height:2">
+            🇺🇸 US: <strong>911</strong><br>
+            🇬🇧 UK: <strong>999 / 112</strong><br>
+            🇦🇺 AU: <strong>000</strong><br>
+            🇨🇦 CA: <strong>911</strong><br>
+            🌍 Intl: <strong>112</strong> (works on most networks even without SIM)
+          </div>
+        </div>
+      </div>
+
+      <div id="tool-level" class="tool-panel">
+        <button class="btn" style="margin-bottom:12px" onclick="App.tools.show('menu')">← Back</button>
+        <div class="level-bubble"><div class="level-dot" id="level-dot"></div></div>
+        <div class="text-center mt-1">
+          <div style="font-size:1.2rem;color:var(--accent)" id="level-text">Center device</div>
+        </div>
+        <p class="text-center" style="font-size:.75rem;color:var(--text2);padding:0 20px">Place on surface to check level. Green when centered.</p>
+      </div>
+
+      <div id="tool-notes" class="tool-panel">
+        <button class="btn" style="margin-bottom:12px" onclick="App.tools.show('menu')">← Back</button>
+        <h3>Field Notes</h3>
+        <p style="font-size:.8rem;color:var(--text2);margin-bottom:6px">Saved locally on device. Never lost even offline.</p>
+        <button class="btn" style="font-size:.78rem;padding:6px 12px;margin-bottom:8px" onclick="App.notes.loadTemplate()">📋 Load Emergency Info Template</button>
+        <textarea class="notes-area" id="notes-area" placeholder="Log observations, GPS coords, water sources, plant findings, weather, waypoints..." style="height:240px"></textarea>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button class="btn primary" style="flex:1" onclick="App.notes.save()">💾 Save</button>
+          <button class="btn" style="flex:1" onclick="App.notes.copyCoords()">📍 Paste GPS Here</button>
+        </div>
+        <div id="notes-status" class="mt-1" style="font-size:.8rem;color:var(--accent)"></div>
+      </div>
+
+      <div id="tool-priorities" class="tool-panel">
+        <button class="btn" style="margin-bottom:12px" onclick="App.tools.show('menu')">← Back</button>
+        <div class="card" style="background:rgba(255,82,82,.08);border-color:var(--danger)">
+          <h3 style="color:var(--danger)">STOP — When Lost or Injured</h3>
+          <div class="priority-card"><h4>S — Stop</h4><p>Halt immediately. Do not panic-walk. Panicked movement kills. Sit down. Control your breathing.</p></div>
+          <div class="priority-card"><h4>T — Think</h4><p>What resources do you have? What is the immediate threat? What do you need right now?</p></div>
+          <div class="priority-card"><h4>O — Observe</h4><p>Terrain, weather direction, water sounds, sunlight angle. Take full inventory of your gear.</p></div>
+          <div class="priority-card"><h4>P — Plan</h4><p>Make a plan before moving. Tell it to yourself out loud to find flaws.</p></div>
+        </div>
+        <div class="card">
+          <h3>Rule of Threes</h3>
+          <p style="font-size:.8rem;color:var(--text2);margin-bottom:10px">Prioritize threats in this exact order:</p>
+          <div class="rule-of-3">
+            <div class="rule-box"><div class="rtime">3 min</div><div class="rlabel">without air or in icy water</div></div>
+            <div class="rule-box"><div class="rtime">3 hrs</div><div class="rlabel">without shelter in harsh weather</div></div>
+            <div class="rule-box"><div class="rtime">3 days</div><div class="rlabel">without water (less in heat)</div></div>
+            <div class="rule-box"><div class="rtime">3 wks</div><div class="rlabel">without food (if hydrated)</div></div>
+          </div>
+          <p style="font-size:.8rem;color:var(--warning);margin-top:8px">Food is almost never your first priority. Shelter and water come first — always.</p>
+        </div>
+        <div class="card">
+          <h3>Survival Priority Order</h3>
+          <ol style="font-size:.85rem;color:var(--text2);padding-left:18px;line-height:2">
+            <li>First aid — treat life-threatening injuries</li>
+            <li>Shelter — stop heat/cold loss immediately</li>
+            <li>Signal — start while you still have energy</li>
+            <li>Water — find and purify</li>
+            <li>Fire — warmth, water purification, signaling, morale</li>
+            <li>Food — only after all other needs are met</li>
+          </ol>
+        </div>
+        <div class="card">
+          <h3>Psychology of Survival</h3>
+          <p style="font-size:.85rem;color:var(--text2);line-height:1.6">Studies of survival situations show that <strong style="color:var(--accent)">will to live is the strongest survival factor</strong>. Most wilderness fatalities were not immediately fatal situations — victims gave up, made panic decisions, or underestimated conditions. Keep moving forward. One small task at a time. Small wins build momentum.</p>
+        </div>
+      </div>
+
+      <div id="tool-water" class="tool-panel">
+        <button class="btn" style="margin-bottom:12px" onclick="App.tools.show('menu')">← Back</button>
+        <div class="card" style="background:rgba(255,82,82,.08);border-color:var(--danger)">
+          <h3 style="color:var(--danger)">Never drink untreated surface water</h3>
+          <p style="font-size:.85rem;color:var(--text2)">Giardia, Cryptosporidium, E. coli, and viruses can incapacitate you within hours — far worse than temporary thirst. Even clear mountain streams can carry Giardia.</p>
+        </div>
+        <div class="card">
+          <h3>Find Water</h3>
+          <ul style="font-size:.85rem;color:var(--text2);padding-left:18px;line-height:1.8">
+            <li><strong>Springs &amp; headwaters</strong> — best source, lowest contamination risk</li>
+            <li>Follow valleys and drainages downhill</li>
+            <li>Listen for running water; follow animal trails at dawn/dusk</li>
+            <li>Dig in outer bend of dry streambeds (water table is near surface)</li>
+            <li><strong>Collect dew</strong> — drag absorbent cloth through grass at dawn, wring out</li>
+            <li><strong>Transpiration bag</strong> — clear bag tied over leafy branch in sun</li>
+            <li>Rain catchment on any clean non-toxic surface</li>
+            <li>Green bamboo internodes contain clean water — cut and drain</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Purification Methods</h3>
+          <div class="water-method">
+            <h4>🔥 Boiling — Most Reliable (Always Works)</h4>
+            <p style="font-size:.82rem;color:var(--text2)">Rolling boil 1 minute. Above 6,500ft / 2,000m: boil 3 minutes. Kills ALL pathogens. Let cool in sealed container. Works even with dirty water — filter first for taste.</p>
+          </div>
+          <div class="water-method">
+            <h4>☀️ SODIS — Solar Disinfection</h4>
+            <p style="font-size:.82rem;color:var(--text2)">Fill clear PET plastic bottle (must say PET/PETE). Lay in direct sun 6 hours (clear day) or 2 days (overcast). UV kills most bacteria and viruses. Does NOT remove chemicals or heavy metals.</p>
+          </div>
+          <div class="water-method">
+            <h4>🧪 Bleach (Sodium Hypochlorite 5-8%)</h4>
+            <p style="font-size:.82rem;color:var(--text2)">Clear water: 2 drops/liter. Turbid: 4 drops/liter. Wait 30 min. Water should smell faintly of chlorine — if not, repeat dose and wait 15 min more. Does NOT kill Cryptosporidium — follow with boiling.</p>
+          </div>
+          <div class="water-method">
+            <h4>🪨 Improvised Sand/Charcoal Filter</h4>
+            <p style="font-size:.82rem;color:var(--text2)">Container with hole in bottom. Layer (bottom→top): fine cloth, fine sand, crushed charcoal, coarse sand, gravel. Removes particles, improves color and taste. MUST boil or chemically treat filtered water — does not kill pathogens.</p>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Dehydration Warning Signs</h3>
+          <ul style="font-size:.85rem;color:var(--text2);padding-left:18px;line-height:1.7">
+            <li>Dark yellow urine = mildly dehydrated. Act now.</li>
+            <li>Brown/no urine in 8+ hours = severe emergency</li>
+            <li>Headache, dizziness, confusion = cognitive impairment already occurring</li>
+            <li>Skin pinch test: pinch back of hand — if slow to return, dehydrated</li>
+          </ul>
+          <p style="font-size:.82rem;color:var(--danger);margin-top:8px"><strong>Minimum 2L/day at rest. 4L+ in heat or heavy exertion. Never ration water below survival minimum.</strong></p>
+        </div>
+      </div>
+
+      <div id="tool-fire" class="tool-panel">
+        <button class="btn" style="margin-bottom:12px" onclick="App.tools.show('menu')">← Back</button>
+        <div class="card">
+          <h3>Tinder — Collect Before Starting</h3>
+          <p style="font-size:.82rem;color:var(--text2);margin-bottom:8px">Fire is lost at the tinder stage. Have a generous, dry bundle ready before attempting ignition.</p>
+          <ul style="font-size:.82rem;color:var(--text2);padding-left:18px;line-height:1.7">
+            <li>Dry grass, dry leaves, dry pine needles (must be bone dry)</li>
+            <li>Birch bark — oils ignite even when slightly damp</li>
+            <li>Dry pine resin / tree sap (highly flammable)</li>
+            <li>Cattail seed fluff, thistle down</li>
+            <li>Dried amadou fungus from horse hoof polypore</li>
+            <li>Shredded dry bark — cedar and cottonwood are excellent</li>
+            <li>Fatwood (resin-soaked pine heartwood) burns even when wet</li>
+            <li>Carry: dryer lint, cotton balls, birthday candle — lightweight and vital</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Ignition Methods</h3>
+          <div class="fire-method">
+            <h4>🔮 Bow Drill — Friction Fire (Reliable)</h4>
+            <ol style="font-size:.8rem;color:var(--text2);padding-left:16px;line-height:1.7;margin:0">
+              <li>Hearth board: dry soft wood (cottonwood, cedar, willow, basswood)</li>
+              <li>Spindle: straight, dry, same hardness as board, 12-18 inches</li>
+              <li>Bow: curved branch with cordage (shoelace, paracord, rawhide)</li>
+              <li>Handhold: hardwood or stone socket to press down</li>
+              <li>Cut notch in board, place bark under notch to catch coal</li>
+              <li>Moderate speed + firm downward pressure. Smoke → black powder → coal</li>
+              <li>Transfer coal to tinder bundle, fold around it, blow gently until flame</li>
+            </ol>
+          </div>
+          <div class="fire-method">
+            <h4>✊ Hand Drill — Primitive (Hardest)</h4>
+            <p style="font-size:.8rem;color:var(--text2);margin:0">Same as bow drill but spin between palms moving downward. Requires bone-dry conditions, long straight spindle (mullein works well), flat cedar or sotol hearth board. Difficult in humidity.</p>
+          </div>
+          <div class="fire-method">
+            <h4>⚡ Flint &amp; Steel</h4>
+            <p style="font-size:.8rem;color:var(--text2);margin:0">Strike steel (high-carbon) against sharp flint/chert/quartz edge at 30°. Sparks land on char cloth or amadou. Char cloth: burn cotton in sealed tin without oxygen until black. Holds spark long enough to transfer to tinder.</p>
+          </div>
+          <div class="fire-method">
+            <h4>🔭 Solar Lens</h4>
+            <p style="font-size:.8rem;color:var(--text2);margin:0">Magnifying glass, reading glasses, water-filled clear bag/bottle base, or polished can bottom. Focus to pinpoint on dark tinder (dark char cloth ideal). Requires bright direct sunlight. Works surprisingly fast with quality tinder.</p>
+          </div>
+          <div class="fire-method">
+            <h4>🔋 Battery + Steel Wool</h4>
+            <p style="font-size:.8rem;color:var(--text2);margin:0">Touch fine (0000) steel wool to both terminals of a 9V battery simultaneously. Two AA batteries held end-to-end also work. Touch flaming wool directly to tinder bundle. Fast and reliable — keep steel wool in your kit.</p>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Fire Lay Types</h3>
+          <ul style="font-size:.82rem;color:var(--text2);padding-left:18px;line-height:1.7">
+            <li><strong>Teepee:</strong> Conical stack around tinder — fast heat, good for boiling</li>
+            <li><strong>Log cabin:</strong> Square stack, long even burn — best for cooking</li>
+            <li><strong>Star fire:</strong> Push logs inward as they burn — minimal wood, easy to maintain</li>
+            <li><strong>Long fire:</strong> Two parallel logs, fire between — excellent cooking coals</li>
+            <li><strong>Trench fire:</strong> Dug into ground, chimney effect — wind-resistant, less visible</li>
+          </ul>
+          <p style="font-size:.78rem;color:var(--text2);margin-top:8px">Build fire on mineral soil or rock. Clear debris 3ft in all directions. Have water or dirt nearby to extinguish.</p>
+        </div>
+      </div>
+
+      <div id="tool-signal" class="tool-panel">
+        <button class="btn" style="margin-bottom:12px" onclick="App.tools.show('menu')">← Back</button>
+        <div class="card" style="border-color:var(--warning)">
+          <h3 style="color:var(--warning)">Signal Early — Before You're Exhausted</h3>
+          <p style="font-size:.85rem;color:var(--text2)">Search teams look within the <strong>last known position first</strong>. Stay visible, stay put if possible. A moving survivor is much harder to find than a signaling one.</p>
+        </div>
+        <div class="card">
+          <h3>SOS — Morse Code</h3>
+          <p style="font-size:.8rem;color:var(--text2);margin-bottom:6px">3 short · 3 long · 3 short · 1 minute pause · repeat</p>
+          <div class="signal-code">
+            <div class="signal-dot"></div><div class="signal-dot"></div><div class="signal-dot"></div>
+            <div class="signal-space"></div>
+            <div class="signal-dash"></div><div class="signal-dash"></div><div class="signal-dash"></div>
+            <div class="signal-space"></div>
+            <div class="signal-dot"></div><div class="signal-dot"></div><div class="signal-dot"></div>
+          </div>
+          <p style="font-size:.78rem;color:var(--text2)">· = 1 sec &nbsp;|&nbsp; — = 3 sec &nbsp;|&nbsp; Any signal in groups of 3 = international distress (3 whistles, 3 gunshots, 3 fires)</p>
+        </div>
+        <div class="card">
+          <h3>Ground-to-Air Signals</h3>
+          <p style="font-size:.8rem;color:var(--text2);margin-bottom:8px">Make in open area visible from air. Minimum 10ft per letter. Use rocks, logs, clothing, or trenches. Pilots look for straight lines — unnatural in nature.</p>
+          <div style="font-family:monospace;background:var(--surface2);padding:10px 14px;border-radius:8px;font-size:.85rem;color:var(--accent);line-height:2">
+            V &nbsp;= Need assistance<br>
+            X &nbsp;= Need medical help<br>
+            → = Traveling this direction<br>
+            LL = All is well<br>
+            ↑↑ = Safe to land here
+          </div>
+          <p style="font-size:.78rem;color:var(--text2);margin-top:8px">Add contrast: dark material on snow, bright material on dark ground. Stomp edges into snow for shadow definition.</p>
+        </div>
+        <div class="card">
+          <h3>Signal Mirror Technique</h3>
+          <ol style="font-size:.82rem;color:var(--text2);padding-left:18px;line-height:1.7">
+            <li>Hold mirror at eye level, extend other hand</li>
+            <li>Make a V with two fingers, place target (aircraft/person) in the V</li>
+            <li>Tilt mirror until reflected sunlight flash passes through your finger V</li>
+            <li>Flash repeatedly — visible 10+ miles in clear conditions</li>
+          </ol>
+          <p style="font-size:.78rem;color:var(--text2);margin-top:6px">Any reflective surface works: phone screen (black background), foil, CD, water in dark container, glasses lens.</p>
+        </div>
+        <div class="card">
+          <h3>Fire &amp; Smoke Signals</h3>
+          <ul style="font-size:.82rem;color:var(--text2);padding-left:18px;line-height:1.7">
+            <li><strong>Day signal:</strong> Black smoke is visible farther — add rubber, plastic, green leaves</li>
+            <li><strong>Night signal:</strong> Bright flame — build on ridges, clearings, beaches, not in forest</li>
+            <li>Three fires in triangle = international distress</li>
+            <li>Pre-build signal fire, keep tinder dry and ready to light instantly</li>
+            <li>Whistle carries farther than voice and uses less energy — 3 blasts = SOS</li>
+          </ul>
+        </div>
+      </div>
+
+      <div id="tool-knots" class="tool-panel">
+        <button class="btn" style="margin-bottom:12px" onclick="App.tools.show('menu')">← Back</button>
+        <p style="font-size:.8rem;color:var(--text2);margin-bottom:10px">Practice these before you need them. Knot failure under pressure causes accidents.</p>
+        <div class="card">
+          <h3>Bowline — Fixed Non-Slip Loop</h3>
+          <p style="font-size:.8rem;color:var(--text2);margin-bottom:6px">Uses: rescue harness, hanging food cache, anchoring, securing to trees.</p>
+          <div class="knot-ascii">"Rabbit up the hole, around the tree, back down the hole"
+Make a small loop (hole). Working end goes UP through loop,
+AROUND the standing end, then back DOWN through the loop.
+Pull tight. Will not slip under load. Easy to untie after.</div>
+        </div>
+        <div class="card">
+          <h3>Clove Hitch — Quick Attach to Post</h3>
+          <p style="font-size:.8rem;color:var(--text2);margin-bottom:6px">Uses: starting lashings, tent ridgeline anchor, quick tie-off.</p>
+          <div class="knot-ascii">Two wraps around post/tree, second wrap tucks under itself.
+Quick but can slip under sustained sideways load —
+back it up with a half hitch for load bearing.</div>
+        </div>
+        <div class="card">
+          <h3>Square Knot — Join Two Ropes</h3>
+          <p style="font-size:.8rem;color:var(--text2);margin-bottom:6px">Uses: bandage tying, bundling gear, closing packs.</p>
+          <div class="knot-ascii">Right over left and under.
+Then left over right and under.
+"Right over left, left over right — square and tight."
+NEVER use for life safety — use fisherman's knot for that.</div>
+        </div>
+        <div class="card">
+          <h3>Taut-Line Hitch — Adjustable Tension</h3>
+          <p style="font-size:.8rem;color:var(--text2);margin-bottom:6px">Uses: tent guy lines, ridgelines, tarps — slides to adjust, holds under load.</p>
+          <div class="knot-ascii">Wrap working end around anchor twice (on inside/near side).
+Once more on outside (far side).
+Pass end through the large loop formed.
+Slide to tighten or loosen. Locks under tension.</div>
+        </div>
+        <div class="card">
+          <h3>Prusik — Climb a Rope</h3>
+          <p style="font-size:.8rem;color:var(--text2);margin-bottom:6px">Uses: ascending fixed rope, safety backup on rappel, hanging gear.</p>
+          <div class="knot-ascii">Loop of thinner cord. Wrap around main rope 3 times.
+Pass end through start of loop. Pull tight.
+Grips under load. Slides freely when unloaded.
+Cord must be significantly thinner than main rope.</div>
+        </div>
+        <div class="card">
+          <h3>Trucker's Hitch — Maximum Tension</h3>
+          <p style="font-size:.8rem;color:var(--text2);margin-bottom:6px">Uses: lashing loads tight, super-tight ridgelines (3:1 mechanical advantage).</p>
+          <div class="knot-ascii">Create mid-rope loop with a slip knot (bight).
+Thread running end through anchor point and back through loop.
+Pull down for 3:1 mechanical advantage.
+Lock off with two half hitches when tight.</div>
+        </div>
+      </div>
+
+      <div id="tool-triage" class="tool-panel">
+        <button class="btn" style="margin-bottom:12px" onclick="App.tools.show('menu')">← Back</button>
+        <div class="card" style="background:rgba(255,82,82,.08);border-color:var(--danger)">
+          <h3 style="color:var(--danger)">Immediate Life Threats — Act First</h3>
+          <p style="font-size:.85rem;color:var(--text);line-height:1.7"><strong>Airway blocked</strong> → clear debris or do head-tilt chin-lift<br><strong>Severe bleeding</strong> → direct pressure NOW with anything available<br><strong>Not breathing</strong> → start CPR immediately<br><strong>Suspected spine injury</strong> → do not move unless life is in immediate danger</p>
+        </div>
+        <div class="card">
+          <h3>Severe Bleeding Control</h3>
+          <ol style="font-size:.85rem;color:var(--text2);padding-left:18px;line-height:1.7">
+            <li>Apply DIRECT PRESSURE with cleanest material available. Press hard. Do not remove.</li>
+            <li>If blood soaks through — add MORE material on top. Never remove first layer (clot breaks).</li>
+            <li>Elevate wound above heart level if possible.</li>
+            <li><strong>Tourniquet (limbs only):</strong> 2-3 inches above wound. Tighten until bleeding stops completely. Write application time on skin with pen or blood. Do NOT remove in field.</li>
+            <li><strong>Wound packing (deep wounds):</strong> Pack clean material firmly into cavity, then apply pressure from inside outward.</li>
+          </ol>
+          <p style="font-size:.8rem;color:var(--danger);margin-top:8px">Adult has ~5L blood. Loss of 1.5L causes shock. 2.5L is life-threatening. Time is critical.</p>
+        </div>
+        <div class="card">
+          <h3>Shock — Recognition &amp; Treatment</h3>
+          <p style="font-size:.82rem;color:var(--text2);margin-bottom:8px"><strong>Signs:</strong> pale cold clammy skin · rapid weak pulse · confusion/anxiety · rapid shallow breathing · nausea</p>
+          <p style="font-size:.82rem;color:var(--text2)"><strong>Treatment:</strong> Lay flat. Elevate legs 12 inches (unless spine/chest/head injury). Keep warm with anything available. No fluids if unconscious. Evacuate immediately — shock is rapidly fatal.</p>
+        </div>
+        <div class="card">
+          <h3>Burn Treatment</h3>
+          <ul style="font-size:.85rem;color:var(--text2);padding-left:18px;line-height:1.7">
+            <li><strong>1st degree</strong> (red, no blisters): Cool water 10-20 min. No ice. Aloe if available.</li>
+            <li><strong>2nd degree</strong> (blisters): Cool water first. Cover loosely. Do NOT pop blisters.</li>
+            <li><strong>3rd degree</strong> (white/charred, painless): Do NOT cool large burns (hypothermia risk). Cover with clean dry dressing. Evacuate.</li>
+          </ul>
+          <p style="font-size:.78rem;color:var(--danger);margin-top:6px">Never apply butter, toothpaste, or oil to burns. Burns over 10% body = major emergency.</p>
+        </div>
+        <div class="card">
+          <h3>Improvised Splint</h3>
+          <ol style="font-size:.85rem;color:var(--text2);padding-left:18px;line-height:1.7">
+            <li>Pad splint material generously to prevent pressure sores.</li>
+            <li>Immobilize the joint ABOVE and BELOW the fracture.</li>
+            <li>Tie at 3-4 points — never directly over fracture site.</li>
+            <li>Check circulation every 2 hours: pulse below splint, warmth, color, sensation.</li>
+            <li>Loosen immediately if fingers/toes go cold, numb, or blue.</li>
+          </ol>
+        </div>
+        <div class="card">
+          <h3>Wound Infection — Danger Signs</h3>
+          <ul style="font-size:.85rem;color:var(--text2);padding-left:18px;line-height:1.7">
+            <li>Increasing redness spreading beyond wound edges</li>
+            <li>Red streaks radiating from wound = EMERGENCY (blood poisoning/sepsis)</li>
+            <li>Increasing warmth and swelling after 24 hours</li>
+            <li>Yellow/green discharge (pus)</li>
+            <li>Fever, chills, rapid heartbeat — systemic infection</li>
+          </ul>
+          <p style="font-size:.78rem;color:var(--danger);margin-top:6px">Red streaks = septicemia. Evacuate immediately — can be fatal within 24 hours without antibiotics.</p>
+        </div>
+      </div>
+
+      <div id="tool-stars" class="tool-panel">
+        <button class="btn" style="margin-bottom:12px" onclick="App.tools.show('menu')">← Back</button>
+        <div class="card">
+          <h3>North Star (Polaris) — Northern Hemisphere</h3>
+          <p style="font-size:.82rem;color:var(--text2);margin-bottom:10px">Polaris sits almost exactly above the north pole. Face it = face true north. Works all night, every clear night.</p>
+          <div class="star-diagram">      BIG DIPPER
+   ★  ★  ★  ★
+   ★  ★ ←pointer stars
+          ↓ (5× distance between pointers)
+          ★ POLARIS (North Star)
+          (end of Little Dipper handle)</div>
+          <ol style="font-size:.82rem;color:var(--text2);padding-left:18px;line-height:1.7;margin-top:10px">
+            <li>Find Big Dipper (looks like a ladle/saucepan with 7 stars)</li>
+            <li>Locate the 2 stars forming the outer edge of the bowl (pointer stars)</li>
+            <li>Follow them upward ~5× their separation distance</li>
+            <li>Polaris is there — last star in Little Dipper handle</li>
+            <li>It is NOT the brightest star. It is moderately bright and barely moves all night.</li>
+          </ol>
+        </div>
+        <div class="card">
+          <h3>Southern Cross — Southern Hemisphere</h3>
+          <p style="font-size:.82rem;color:var(--text2);margin-bottom:10px">Crux constellation points toward south celestial pole.</p>
+          <div class="star-diagram">       ★
+       |
+   ★ ─ ★ ─ ★   SOUTHERN CROSS
+       |
+       ★
+  Long axis extended 4.5×
+  points to South Pole</div>
+          <ol style="font-size:.82rem;color:var(--text2);padding-left:18px;line-height:1.7;margin-top:10px">
+            <li>Find Southern Cross: 4 bright stars in cross/kite shape</li>
+            <li>Extend the long axis of the cross 4.5× its own length</li>
+            <li>That point is the south celestial pole (no bright star marks it)</li>
+            <li>Drop a line straight down to horizon — that is south</li>
+          </ol>
+        </div>
+        <div class="card">
+          <h3>Star Movement Method — Both Hemispheres</h3>
+          <p style="font-size:.82rem;color:var(--text2);margin-bottom:8px">Place two sticks in ground pointing at any bright star. Observe for 15-20 minutes:</p>
+          <ul style="font-size:.82rem;color:var(--text2);padding-left:18px;line-height:1.7">
+            <li>Star moves <strong>LEFT</strong> → you are facing North</li>
+            <li>Star moves <strong>RIGHT</strong> → you are facing South</li>
+            <li>Star moves <strong>UP</strong> → you are facing East</li>
+            <li>Star moves <strong>DOWN</strong> → you are facing West</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Moon Navigation</h3>
+          <ul style="font-size:.82rem;color:var(--text2);padding-left:18px;line-height:1.7">
+            <li>Moon rises east, sets west (like the sun)</li>
+            <li>Crescent moon: draw line between the horn tips to the horizon — roughly south (N hemisphere) or north (S hemisphere)</li>
+            <li>Full moon is roughly due south at midnight (N hemisphere)</li>
+            <li>Moon is not reliable for precise navigation — use as general direction only</li>
+          </ul>
+        </div>
+      </div>
+
+      <div id="tool-weather" class="tool-panel">
+        <button class="btn" style="margin-bottom:12px" onclick="App.tools.show('menu')">← Back</button>
+        <div class="card">
+          <h3>Storm Warning Signs</h3>
+          <ul style="font-size:.85rem;color:var(--text2);padding-left:18px;line-height:1.8">
+            <li><strong>Rapidly building cumulus clouds</strong> → afternoon thunderstorm likely within hours</li>
+            <li><strong>Cirrus (wispy high clouds) spreading and lowering</strong> → rain in 24-48 hrs</li>
+            <li><strong>Halo around sun or moon</strong> → moisture in atmosphere, rain within 24 hrs</li>
+            <li><strong>Wind shift or increase</strong> → weather changing</li>
+            <li><strong>Barometric drop</strong> (aching joints, animals behaving oddly) → storm approaching</li>
+            <li><strong>Red sky at night → fair; red sky at morning → rain</strong> (generally reliable)</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Cloud Reading</h3>
+          <ul style="font-size:.85rem;color:var(--text2);padding-left:18px;line-height:1.8">
+            <li><strong>Cumulonimbus</strong> (tall anvil-head) = thunderstorm NOW or imminent</li>
+            <li><strong>Nimbostratus</strong> (low gray blanket) = prolonged steady rain</li>
+            <li><strong>Altocumulus</strong> (fish-scale pattern) = fair today, change in 24-36 hrs</li>
+            <li><strong>Stratus</strong> (uniform gray low) = drizzle, overcast, fog</li>
+            <li><strong>Cumulus</strong> (puffy white, flat base) = fair weather if small and not growing</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Wind Direction Clues</h3>
+          <ul style="font-size:.85rem;color:var(--text2);padding-left:18px;line-height:1.8">
+            <li>In N hemisphere: wind typically shifts clockwise (N→E→S→W) ahead of storms</li>
+            <li>Smoke from campfire tells exact wind direction</li>
+            <li>Watch for terrain funneling (valleys accelerate wind significantly)</li>
+            <li>Cold air sinks into valleys at night — camps on slight elevation stay warmer</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Natural Weather Indicators</h3>
+          <ul style="font-size:.85rem;color:var(--text2);padding-left:18px;line-height:1.8">
+            <li>Campfire smoke goes straight up → high pressure, stable air, fair</li>
+            <li>Smoke swirls and presses down → low pressure, storm coming</li>
+            <li>Pine cones open → dry; close → moisture/rain coming</li>
+            <li>Hair and rope become limp and straight → humidity rising → rain likely</li>
+            <li>Sounds carry farther (hearing distant trains, voices) → low pressure, storm coming</li>
+            <li>Strong earthy smell from soil → rain coming (petrichor)</li>
+            <li>Animals: birds fly low, insects disappear, cattle lie down → storm coming</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Lightning Safety</h3>
+          <ul style="font-size:.85rem;color:var(--text2);padding-left:18px;line-height:1.8">
+            <li>30/30 rule: if thunder &lt;30 sec after lightning, seek shelter. Stay 30 min after last thunder.</li>
+            <li>Get OFF ridges, peaks, and open ground immediately</li>
+            <li>Avoid tall isolated trees, water, metal</li>
+            <li>Best shelter: low ground in trees of uniform height, or a vehicle</li>
+            <li>Lightning crouch: crouch on balls of feet, feet together, hands over ears, do NOT lie flat</li>
+          </ul>
+        </div>
+      </div>
+
+      <div id="tool-solar" class="tool-panel">
+        <button class="btn" style="margin-bottom:12px" onclick="App.tools.show('menu')">← Back</button>
+        <div class="card">
+          <h3>Shadow Stick Method</h3>
+          <ol style="font-size:.85rem;color:var(--text2);padding-left:18px;line-height:1.6">
+            <li>Place a 3ft stick upright in flat ground.</li>
+            <li>Mark the tip of its shadow with a stone (wait 10-15 min).</li>
+            <li>Mark the new shadow tip with another stone.</li>
+            <li>Draw a line between the two stones — this is <strong>East-West</strong>.</li>
+            <li>The first mark is West, second is East. Stand with left foot on first mark to face North.</li>
+          </ol>
+        </div>
+        <div class="card">
+          <h3>Watch Method (Northern Hemisphere)</h3>
+          <p style="font-size:.85rem;color:var(--text2);line-height:1.5">Point hour hand at the sun. Halfway between hour hand and 12 o'clock is South.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <nav>
+    <button class="active" onclick="App.setTab('scanner')">
+      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="12" cy="12" r="3"/></svg>
+      Scanner
+    </button>
+    <button onclick="App.setTab('wiki')">
+      <svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 016.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/></svg>
+      Wiki
+    </button>
+    <button onclick="App.setTab('map')">
+      <svg viewBox="0 0 24 24"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
+      Map
+    </button>
+    <button onclick="App.setTab('tools')">
+      <svg viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg>
+      Tools
+    </button>
+  </nav>
+</div>
+
+<div class="sos-screen" id="sos-screen" onclick="App.sos.toggle()"></div>
+
+<script>
+// ===================== SURVIVAL DATABASE =====================
+const SurvivalDB = {
+  plants: [
+    {name:"Dandelion",sci:"Taraxacum officinale",cat:"plants",edible:true,danger:false,conf:"high",habitat:"Lawns, fields, disturbed ground worldwide",id:["Basal rosette of deeply toothed leaves","Hollow stem exudes white milky sap","Yellow composite flower","Fluffy white seed head"],uses:["Leaves: salad, cooked greens (bitter)","Roots: roast as coffee substitute","Flowers: wine, fritters","Diuretic, liver support"],warn:"Avoid areas sprayed with pesticides. Mild diuretic.",lookalikes:["Cat's Ear (Hypochaeris, also edible)","Hawkweed"]},
+    {name:"Plantain",sci:"Plantago major",cat:"plants",edible:true,danger:false,conf:"high",habitat:"Compacted soil, paths, lawns worldwide",id:["Broad oval leaves with parallel veins","Leaves grow in flat basal rosette","Dense flower spikes on slender stalks"],uses:["Young leaves: salad, cooked","Older leaves: fibrous, better in stew","Poultice for wounds, insect bites, rashes","Seeds: edible, laxative"],warn:"No major dangers. Wash thoroughly.",lookalikes:["None dangerous — very distinct parallel veins"]},
+    {name:"Cattail",sci:"Typha latifolia",cat:"plants",edible:true,danger:false,conf:"high",habitat:"Freshwater marshes, pond edges, slow streams",id:["Sausage-like brown seed head","Long flat sword-shaped leaves","Tall straight stalks up to 3m"],uses:["Rhizomes: starch source, roast or pound into flour","Young shoots: 'Cossack asparagus'","Pollen: flour extender, high protein","Seed fluff: tinder, insulation, diaper"],warn:"Do not confuse with Iris or Blue Flag (toxic lookalikes in water). Iris leaves are folded flat, cattail leaves are round.",lookalikes:["Iris (toxic)","Blue Flag (toxic)"]},
+    {name:"Stinging Nettle",sci:"Urtica dioica",cat:"plants",edible:true,danger:false,conf:"high",habitat:"Rich soil, stream banks, disturbed areas, partial shade",id:["Opposite leaves with serrated edges","Heart-shaped leaf base","Fine hairs on stems and leaves cause sting","Square stem in mature plants"],uses:["Young tops: spinach substitute (cooking neutralizes sting)","Tea: high in iron, vitamin C, A","Cordage from fibers","Hair rinse"],warn:"Wear gloves when harvesting. Cooking or drying destroys stinging hairs. Do not eat raw.",lookalikes:["Dead Nettle (Lamium, non-stinging, also edible)","Hawkweed"]},
+    {name:"Wood Sorrel",sci:"Oxalis spp.",cat:"plants",edible:true,danger:false,conf:"medium",habitat:"Woodlands, shady lawns, forest floors",id:["Heart-shaped leaflets (three per leaf)","Yellow, pink, or white five-petaled flowers","Sour, lemony taste"],uses:["Leaves, flowers, seed pods: salad, garnish","Refreshing nibble on trail","High in vitamin C"],warn:"Contains oxalic acid — eat in moderation. Avoid large quantities if you have kidney stones or gout.",lookalikes:["Clover (Trifolium, not sour, also edible)","Black Medic"]},
+    {name:"Wild Garlic / Ramps",sci:"Allium tricoccum / Allium ursinum",cat:"plants",edible:true,danger:false,conf:"high",habitat:"Deciduous forests, moist rich soil, spring ephemeral",id:["Broad smooth lance-shaped leaves","Strong garlic/onion odor when crushed","Umbel of white flowers in summer (leaves die back)"],uses:["Leaves: pesto, soup, sautéed","Bulbs: garlic substitute","High in wild calories after winter"],warn:"Overharvesting is a conservation concern. Take only leaves, leave bulbs. MUST smell like onion/garlic.",lookalikes:["Lily-of-the-Valley (DEADLY, no onion smell, parallel veins)","Death Camas (DEADLY, no onion smell)","False Garlic (no smell)"]},
+    {name:"Purslane",sci:"Portulaca oleracea",cat:"plants",edible:true,danger:false,conf:"high",habitat:"Gardens, sidewalk cracks, sunny disturbed soil",id:["Thick succulent reddish stems","Small paddle-shaped opposite leaves","Prostrate creeping habit","Tiny yellow flowers"],uses:["Leaves, stems, seeds: salad, stir-fry","High omega-3 fatty acids (rare in plants)","Mucilaginous thickener for soup"],warn:"None. Very safe and nutritious.",lookalikes:["Spurge (Euphorbia, toxic, milky sap, thinner leaves)","Horse Purslane (Trianthema, different flower)"]},
+    {name:"Chickweed",sci:"Stellaria media",cat:"plants",edible:true,danger:false,conf:"high",habitat:"Cool season, shaded moist areas, garden weeds",id:["Small opposite oval leaves","Tiny white star-shaped flowers with 5 deeply notched petals","Single line of fine hairs on stem (rotate to see)","Tender succulent stems"],uses:["Salad green, sandwich filler","Cooked like spinach","Poultice for skin irritation"],warn:"None. Very safe.",lookalikes:["Petty Spurge (toxic, milky sap)","Scarlet Pimpernel (toxic, orange/red flowers)","Mouse-ear Chickweed (also edible, hairier)"]},
+    {name:"Lamb's Quarters",sci:"Chenopodium album",cat:"plants",edible:true,danger:false,conf:"high",habitat:"Disturbed soil, gardens, farms, roadsides worldwide",id:["Triangular to diamond-shaped leaves with toothed margins","White powdery coating on leaves (especially young)","Reddish streaks on stems","Tiny green flowers in clusters"],uses:["Leaves: spinach substitute, very nutritious","Seeds: grain substitute, high protein","Potherb worldwide"],warn:"High in oxalates and nitrates — blanch and discard water if consuming large amounts. Safe in moderation.",lookalikes:["Black Nightshade (toxic berries)","Orach (Atriplex, also edible)","Mallow (also edible)"]},
+    {name:"Pine (White/Red/Scots)",sci:"Pinus spp.",cat:"plants",edible:true,danger:false,conf:"high",habitat:"Forests across northern hemisphere",id:["Needles in bundles (fascicles) of 2-5","Cones with woody scales","Evergreen","Resinous bark and wood"],uses:["Inner bark: emergency flour (strip thin layer, dry, grind)","Young needles: vitamin C rich tea","Pollen: protein flour","Resin: antiseptic, glue, fire starter","Pine nuts from cones"],warn:"Do not girdle tree (strip bark around trunk) — it will kill the tree. Take vertical strips from fallen trees or branches only. Some pines are mildly toxic to livestock but generally safe for humans in moderation.",lookalikes:["Yew (DEADLY, single flat needles, red fleshy aril, no cones)","Norfolk Island Pine (not a true pine, not edible)"]},
+    {name:"Acorn (Oak)",sci:"Quercus spp.",cat:"plants",edible:true,danger:false,conf:"high",habitat:"Worldwide in temperate forests",id:["Lobed or toothed leaves (varies by species)","Acorns in cupule (cap)","Bark is rough and furrowed"],uses:["Acorns: major carbohydrate source after leaching tannins","Grind into flour for bread, mush","White oaks have less tannins than red oaks"],warn:"Raw acorns are extremely bitter and constipating due to tannins. Must be leached: shell, grind, soak in multiple changes of cold water until no longer bitter. Or boil in several changes of water.",lookalikes:["Horse Chestnut/Buckeye (toxic, no cupule cap, different leaf)","None within true oaks"]},
+    {name:"Elderberry",sci:"Sambucus nigra/canadensis",cat:"plants",edible:true,danger:true,conf:"high",habitat:"Stream banks, moist roadsides, forest edges",id:["Compound leaves with 5-9 serrated leaflets","Flat-topped clusters (umbels) of tiny white flowers","Dark purple-black berries in drooping clusters","Pithy stems with strong scent"],uses:["Ripe COOKED berries: jam, syrup, wine","Flowers: elderflower cordial, fritters","Medicinal: immune support"],warn:"UNRIPE berries, leaves, stems, seeds, and roots contain cyanogenic glycosides and are TOXIC. Berries must be COOKED to destroy sambunigrin. Never eat raw berries in quantity. Red elderberry (Sambucus racemosa) is more toxic — avoid.",lookalikes:["Pokeberry (Phytolacca, toxic, different flower/berry cluster)","Water Hemlock (DEADLY, different leaf structure)"]},
+    {name:"POISON HEMLOCK",sci:"Conium maculatum",cat:"danger",edible:false,danger:true,conf:"high",habitat:"Wet meadows, stream banks, roadsides, disturbed soil",id:["Looks like wild carrot/parsley","Hollow stems with PURPLE BLOTCHES (key ID)","Fern-like finely divided leaves","White umbrella-shaped flower clusters (umbels)","Musty odor when crushed"],uses:["NONE — DEADLY POISONOUS"],warn:"DEADLY. Contains coniine. Paralyzes respiratory muscles. One bite can kill. Purple blotches on stem are the key distinguishing feature from wild carrot.",lookalikes:["Wild Carrot/Queen Anne's Lace (edible, hairy stem, no purple blotches, usually single purple flower in center)","Water Hemlock (Cicuta, also deadly)","Cow Parsnip (Heracleum, skin irritant)","Yarrow (medicinal, feathery leaves, different flower)"]},
+    {name:"WATER HEMLOCK",sci:"Cicuta douglasii/maculata",cat:"danger",edible:false,danger:true,conf:"high",habitat:"Wetlands, marshes, stream banks, shallow water",id:["Most toxic plant in North America","Hollow stems, often purple-striped","Compound leaves with toothed leaflets","Tuberous roots with chambers (cross-section looks like hollow tube)","White umbel flowers"],uses:["NONE — DEADLY POISONOUS"],warn:"DEADLY. Cicutoxin causes violent seizures and death within hours. Root is especially toxic. Never handle root with open cuts.",lookalikes:["Wild Carrot","Poison Hemlock","Water Parsnip (tuber not chambered)","Wild Celery"]},
+    {name:"POISON IVY / OAK / SUMAC",sci:"Toxicodendron spp.",cat:"danger",edible:false,danger:true,conf:"high",habitat:"Woodlands, edges, disturbed areas (varies by species)",id:["Poison Ivy: 'Leaves of three, let it be' — three leaflets per leaf","Poison Oak: similar three leaflets, oak-like lobes","Poison Sumac: compound leaves with 7-13 leaflets, red stems, wet areas","Shiny leaves due to urushiol oil","White berries in autumn"],uses:["NONE — contact causes severe dermatitis"],warn:"Urushiol oil causes delayed allergic reaction (12-72 hrs). Oil spreads by touch and can remain on clothes/pets/tools for months. Smoke from burning poison ivy causes severe lung reaction. Wash with cold water and soap immediately; hot water opens pores and spreads oil.",lookalikes:["Virginia Creeper (5 leaflets, harmless)","Box Elder (3 leaflets but opposite arrangement, harmless)","Fragrant Sumac (3 leaflets, fuzzy, harmless)","Blackberries (3-5 leaflets, thorny, edible)"]},
+    {name:"DEADLY NIGHTSHADE",sci:"Atropa belladonna",cat:"danger",edible:false,danger:true,conf:"high",habitat:"Woodland clearings, disturbed calcareous soils, Europe/Asia",id:["Dull dark green oval leaves","Bell-shaped purple-brown flowers","Shiny black berries","Strong unpleasant odor"],uses:["NONE — ALL PARTS DEADLY"],warn:"Contains atropine, hyoscyamine, scopolamine. Causes delirium, paralysis, death. Berries are sweet and tempting to children.",lookalikes:["Woody Nightshade (Bittersweet, less toxic but still dangerous)","Black Nightshade (Solanum nigrum, ripe berries edible in many regions but risky)","Blueberry (safe, different flower)","Bilberry (safe)"]},
+    {name:"FOXGLOVE",sci:"Digitalis purpurea",cat:"danger",edible:false,danger:true,conf:"high",habitat:"Woodland edges, heaths, acidic soil, Europe/naturalized elsewhere",id:["Tall spike of tubular purple/pink/white spotted flowers","Soft fuzzy lance-shaped leaves in basal rosette","Biennial, second year flowers"],uses:["NONE — source of digitalis heart drug but lethal dose is close to therapeutic"],warn:"ALL parts toxic. Nausea, vomiting, severe heart arrhythmia, death. Used medicinally only by professionals.",lookalikes:["Comfrey (different flower, hairy leaves, also contains toxic alkaloids internally)","Penstemon (similar tubular flowers, safe)","Lamium (different leaf arrangement, safe)","Plantain (very different, safe)"]},
+    {name:"CASTOR BEAN",sci:"Ricinus communis",cat:"danger",edible:false,danger:true,conf:"high",habitat:"Tropical/subtropical, ornamental, roadsides, waste areas",id:["Large palmately lobed leaves (resemble maple but larger)","Spiky red/green seed pods","Tall fast-growing annual/biennial shrub","Seeds resemble pinto beans with mottled pattern"],uses:["Castor oil extracted from seeds (processed to remove ricin)","Ornamental only"],warn:"Seeds contain ricin — one chewed seed can kill a child, 4-8 can kill an adult. Ricin is a potent cytotoxin. Do not handle seeds with broken skin.",lookalikes:["None close — very distinctive large leaves"]}
+  ],
+  animals: [
+    {name:"White-tailed Deer",cat:"animals",danger:false,id:["Hoof prints: pointed, 2-3 inches long","Droppings: small oval pellets","Beds: oval depressions in grass/brush","Rubs: bark scraped by antlers on trees","Browse line on vegetation up to 3ft"],uses:["Meat: lean, high protein","Hide: leather, rawhide","Sinew: cordage, bowstring","Bones: tools, broth","Antlers: tools, handles"],behavior:"Crepuscular (dawn/dusk). Freezes when alarmed, then bounds away with tail flagging white. Follows established trails.",warn:"Rutting bucks can be aggressive. Do not approach fawns — mother is nearby. Check for chronic wasting disease in endemic areas."},
+    {name:"Black Bear",cat:"animals",danger:true,id:["Tracks: 5 toes, claw marks visible, 4-7 inches","Scat: tubular, often contains berries/seeds/hair","Claw marks on trees","Digs for roots/ants","Shoulder hump less pronounced than grizzly"],uses:["Meat (where legal)","Fat: cooking oil, waterproofing","Hide: warmest insulation"],behavior:"Generally shy and avoidant. Defensive of cubs and food. Climbs trees readily. Bluffs charge with ears back and popping jaws.",warn:"NEVER run. Speak calmly, back away slowly. Fight back if attacked (black bears: fight; grizzly: play dead). Hang food 10ft up and 4ft from trunk."},
+    {name:"Grizzly / Brown Bear",cat:"animals",danger:true,id:["Shoulder hump of muscle","Concave face profile","Long curved claws 3-4 inches","Tracks: 5 toes, claw marks far from toes","Fur often frosted/tipped"],uses:["Subsistence hunting only where permitted"],behavior:"More aggressive than black bears. Defends territory and kills fiercely. Less likely to climb trees.",warn:"Carry bear spray and know how to use it. If charged and contact is made, play dead — lie face down, hands behind neck, spread legs. Fight back only if attack is predatory (silent stalking)."},
+    {name:"Eastern Cottontail Rabbit",cat:"animals",danger:false,id:["Tracks: oval hind feet 3.5in, smaller front feet","Droppings: round pea-like pellets","Browse: clean 45-degree cut on twigs","Form: shallow nest in grass","White tail visible when fleeing"],uses:["Meat: white, mild","Fur: lining for cold weather gear","Gut: sausage casings"],behavior:"Freezes to avoid detection. Bolt-and-sit pattern: runs then stops to listen. Active dawn/dusk.",warn:"Check for tularemia (rare): swollen liver/spleen, white spots. Cook thoroughly."},
+    {name:"Gray Squirrel / Fox Squirrel",cat:"animals",danger:false,id:["Tracks: 4 toes front, 5 toes hind, 1-2 inches","Dreys: leaf nests high in trees","Chewed nutshells (shredded husk)","Bark stripped from branches"],uses:["Meat: dark, rich, good in stew","Tail: fly tying, ornamentation"],behavior:"Diurnal. Caches nuts by burying. Communicates with tail flicks and barks.",warn:"Cook thoroughly. Avoid in summer when parasites peak."},
+    {name:"Wild Turkey",cat:"animals",danger:false,id:["Large tracks: 3 front toes with slight webbing, 4-5 inches","Droppings: large spiral or J-shaped","Dust baths: circular depressions","Roosting sites in large trees","Scratching in leaf litter"],uses:["Meat: all parts edible","Feathers: fletching, insulation","Bones: broth"],behavior:"Roosts in trees at night. Flocks in winter. Gobbles in spring. Excellent eyesight.",warn:"Check for avian flu signs (neurological symptoms, swollen sinuses) in outbreak areas."},
+    {name:"Rattlesnake (General)",cat:"animals",danger:true,id:["Triangular head wider than neck (pit vipers)","Vertical elliptical pupils (cat-eye)","Heat-sensing pits between eye and nostril","Rattle at tail (not always present in young)","Heavy body, blotched pattern"],uses:["Meat: edible if properly prepared","Skin: leather","Rattle: ornament"],behavior:"Ambush predator. Warns with rattle when threatened. Strikes at roughly 2/3 body length. Cannot strike farther than body length.",warn:"If bitten: move as little as possible to slow venom spread. Keep bite below heart level. Do NOT cut, suck, apply ice, or tourniquet. Mark swelling edge with time. Evacuate to hospital for antivenom. Rattlesnake venom destroys tissue — rapid treatment saves limbs."},
+    {name:"Coral Snake",cat:"animals",danger:true,id:["Red-yellow-black bands (red on yellow, kill a fellow)","Small head, not triangular","Round pupils","Secretive, burrowing habits","Fixed front fangs"],uses:["None — avoid"],behavior:"Shy, nocturnal. Bites only when handled. Neurotoxic venom (paralyzes breathing).",warn:"Red on black, venom lack (king snake, safe). Red on yellow, dangerous fellow (coral snake). If bitten: pressure immobilization bandage, evacuate immediately. Neurotoxic venom requires ventilation support."},
+    {name:"Black Widow Spider",cat:"animals",danger:true,id:["Shiny black body","Red hourglass on underside of abdomen","Messy irregular web (not spiral)","Round abdomen, long thin legs"],uses:["None"],behavior:"Shy. Bites only when pressed against skin (under logs, in gloves/shoes).",warn:"Neurotoxic bite causes severe muscle cramps, abdominal rigidity, hypertension. Rarely fatal in healthy adults but extremely painful. Apply ice, seek medical care. Antivenom exists."},
+    {name:"Brown Recluse",cat:"animals",danger:true,id:["Violin-shaped marking on cephalothorax (not abdomen)","6 eyes arranged in pairs (most spiders have 8)","Uniform brown color, no stripes","Long thin legs","About 1 inch body length"],uses:["None"],behavior:"Nocturnal, hides in dark undisturbed places (closets, sheds, woodpiles, under bark).",warn:"Cytotoxic venom causes necrotic lesions (loxoscelism) that can destroy tissue for weeks. Bite may be painless initially. Clean wound, seek medical care. Do not apply heat."}
+  ],
+  shelter: [
+    {name:"Lean-To Shelter",cat:"shelter",materials:["Ridge pole: 9-12ft sturdy branch","Two Y-shaped uprights or trees","Poles/brush for back wall","Debris: leaves, ferns, pine needles, moss for insulation"],steps:["Find two trees 6-8ft apart or use Y-sticks as uprights","Place ridge pole horizontally at waist to chest height","Lean poles at 45-degree angle against ridge pole along back","Weave thinner branches horizontally through poles","Pile debris 2-3ft thick — debris compresses, so overfill","Place bedding of dry material inside 6-8 inches thick","Orient opening away from prevailing wind"],pros:["Fast to build (1-2 hours)","Good rain shedding","Open front allows fire heat in"],cons:["Poor insulation on open side","Needs frequent debris replenishment","Not ideal for high wind"]},
+    {name:"Debris Hut (A-frame)",cat:"shelter",materials:["Ridge pole 1.5x your height","Two sturdy forked sticks","Ribbing poles every 6 inches","Cross pieces to prevent debris slippage","Armfuls of soft debris"],steps:["Set ridge pole at hip height between two forked sticks","Place ribbing poles along both sides leaving crawl opening","Add cross pieces to hold debris","Pile debris 2-3ft thick all over (test by poking stick through — when you can't see light, it's thick enough)","Fill crawl space with soft bedding","Block door with backpack or debris bundle"],pros:["Excellent insulation","Small body-warmed space","Good camouflage"],cons:["Time consuming (2-4 hours)","Requires lots of debris material","Can be hard to dry if rained on during build"]},
+    {name:"Tarp Shelter Configurations",cat:"shelter",materials:["Tarp or emergency blanket","Paracord or natural cordage","Stakes or tied to trees/rocks"],steps:["A-Frame: Ridgeline between trees, tarp draped over, stake sides","Lean-To: Tarp sloped at 30 degrees, low side to wind, fire in front","Tube Tent: Tarp folded in half over ridgeline, ground flaps tucked under bedding","Diamond Fly: One corner tied high on tree, other three staked to ground","Plough Point: One corner to tree, others pegged, groundsheet inside"],pros:["Fastest setup (minutes)","Modular for weather conditions"],cons:["Requires carrying tarp","Less durable than natural shelters"]},
+    {name:"Snow Cave / Quinzhee",cat:"shelter",materials:["Deep snow (4+ feet)","Shovel or snowshoes/plate for digging","Stick 18 inches long for ventilation/testing roof"],steps:["Snow Cave: Find deep snowdrift on lee side of hill. Dig into drift horizontally, then excavate upward dome. Poke stick through roof to test thickness — 12-18 inches ideal.","Quinzhee: Pile gear, then shovel snow over it 6ft high dome. Wait 90+ minutes for snow to sinter (harden). Dig entrance tunnel upward, then hollow out interior. Remove gear."],pros:["Snow insulates to 32°F inside even in blizzard","Windproof","Concealed from search/rescue if needed"],cons:["Wet clothing risk","Carbon monoxide risk if using stove — MUST ventilate","Roof collapse if too thin or warm weather","Exhausting to build"]},
+    {name:"Emergency Bivouac",cat:"shelter",materials:["Emergency blanket or large plastic bag","Leaves, ferns, or pine boughs","Cordage"],steps:["Scrape ground to mineral soil to reduce conduction heat loss","Pile debris 1ft thick for bedding","Wrap in emergency blanket, reflective side in","If no blanket: burrow into deep leaf litter or stack boughs over yourself"],pros:["Can be done with zero tools","Body heat conservation"],cons:["Minimal weather protection","Wet risk in rain"],note:"In extreme cold without gear, shared body heat in debris burrow can save lives."}
+  ],
+  food: [
+    {name:"Smoking Meat for Preservation",cat:"food",steps:["Prepare meat: Remove fat (fat goes rancid). Cut into thin strips 1/4 inch thick, with grain.","Brine (optional but recommended): Salt water 1 cup salt per gallon, soak 12-24 hours. Kills surface bacteria, adds flavor.","Build smoker: Three-sided rock or log enclosure. Green wood rack above fire. Hang meat from rack or drape over sticks.","Fire: Use hardwoods (hickory, oak, apple, mesquite). Avoid resinous woods (pine) — ruins flavor. Keep fire smoldering, not flaming. Add green wood or damp chips to create smoke.","Temperature: 120-160°F is ideal. Too hot = cooked outside, raw inside. Too cool = bacterial growth.","Time: 12-48 hours depending on thickness and humidity. Meat should be hard, not spongy, and dark throughout.","Storage: Hang in cool dry place in cloth bag. Check for mold — cut off mold, re-smoke if needed."],warn:"Botulism risk if meat is not sufficiently dried. If meat smells bad, is slimy, or has green iridescence, destroy it. In humid climates, smoking alone may not suffice — combine with salting."},
+    {name:"Jerky / Drying Meat",cat:"food",steps:["Select lean meat: venison, elk, beef, turkey. Remove ALL fat and connective tissue.","Slice 1/4 inch thick against the grain for tender jerky, with the grain for chewy.","Marinate or salt: Salt heavily (1 tbsp per lb) or use vinegar/lemon juice marinade to acidify surface.","Dry in sun: Hang on rack in full sun with airflow. Cover with cheesecloth to keep insects off. Bring inside at night to prevent dew rehydration.","Dry by fire: Rack 3-4ft above small fire. Turn every few hours.","Oven alternative: Lowest setting with door propped open.","Done when: Leathery, cracks when bent but does not break. No moisture in center."],shelf:"Properly dried jerky lasts 1-2 months without refrigeration, 6+ months in cool dry place."},
+    {name:"Pemmican",cat:"food",desc:"Ultimate survival food — Native American invention. Mixture of dried meat, rendered fat, and berries. Calorie-dense, non-perishable, portable.",steps:["Dry meat completely until brittle. Pound into fine powder (almost a flour).","Render fat: Chop suet or fat, melt slowly over low heat. Strain through cloth to remove solids. Pour into container to harden.","Grind dried berries (chokecherries, blueberries, currants) into powder.","Mix: 2 parts meat powder, 2 parts melted fat, 1 part berry powder. Pour into mold or leather bag while warm.","Store in cool place. Keeps for years if kept dry and cool."],nutrition:"High protein, high fat, vitamins from berries. Sustains hard labor for long periods."},
+    {name:"Root Cellar Basics",cat:"food",desc:"Underground or partially buried structure for cool, humid food storage without refrigeration.",steps:["Dig into hillside or create pit 3-4ft deep, line with rocks or wood.","Ensure drainage — bottom should slope slightly, gravel floor.","Ventilation: Two pipes — one high to exhaust warm air, one low to intake cool air.","Insulate roof with 1-2ft of soil and straw.","Store: Root vegetables in damp sand or sawdust. Apples separate (ethylene gas ripens others). Cabbage, carrots, beets, potatoes, turnips."],temp:"Ideal 32-40°F, 85-95% humidity."},
+    {name:"Water Procurement & Purification",cat:"food",sources:["Springs (best)","Headwater streams","Rain catchment from clean tarp","Solar still: dig pit, place container, cover with plastic, weight center with rock","Transpiration bag: tie clear bag over leafy branch, collect condensed water","Dew: drag absorbent cloth through grass, wring out"],steps:["Boil: Rolling boil for 1 minute (3 minutes above 6,500ft). Kills all pathogens.","Chemical: 2 drops plain bleach per liter, wait 30 minutes. Water should smell slightly of chlorine.","Filter: Sand-charcoal-gravel layered filter removes particulates and some chemicals, but NOT viruses. Boil after filtering.","UV/SODIS: Fill clear PET bottle, leave in direct sun 6+ hours. UV kills pathogens."],warn:"Never drink untreated surface water. Giardia, Cryptosporidium, E. coli, and viruses are common. Turbid water should be settled or filtered before treatment."}
+  ],
+  farming: [
+    {name:"Three Sisters (Companion Planting)",cat:"farming",desc:"Corn, beans, and squash grown together — traditional indigenous method.",steps:["Corn: Provides structure for beans to climb.","Beans: Fix nitrogen in soil via root nodules, feeding heavy-feeding corn.","Squash: Large leaves shade soil, reducing weeds and evaporation. Spiny stems deter pests.","Mound soil 1ft high, 3ft wide.","Plant 4-6 corn seeds in center of mound.","When corn is 6 inches tall, plant 4 bean seeds around corn.","Plant squash seeds around edge of mound after beans sprout.","As corn grows, beans climb; squash covers ground."],pros:["15-20% higher yield than monocropping","Natural pest reduction","Improved soil fertility","Reduced watering needs"]},
+    {name:"Composting",cat:"farming",steps:["Greens (Nitrogen): Vegetable scraps, coffee grounds, fresh grass clippings, manure (herbivore only)","Browns (Carbon): Dry leaves, straw, cardboard, sawdust (untreated wood), paper","Layer browns and greens 3:1 ratio by volume.","Keep moist like wrung-out sponge.","Turn every 1-2 weeks for hot compost (faster) or leave for cold compost (6-12 months).","Done when: dark, crumbly, earthy smell, no recognizable materials."],warn:"Avoid: Meat, dairy, oils (attract pests, smell). Dog/cat feces (pathogens). Diseased plants. Treated wood or sawdust. Weeds with seeds."},
+    {name:"Seed Saving",cat:"farming",steps:["Select open-pollinated (heirloom) varieties, not hybrids (hybrids don't breed true).","Let fruit fully mature on plant past eating stage.","Wet processing (tomatoes, cucumbers, melon): Ferment in jar with water 3-5 days until mold forms. Rinse — viable seeds sink. Dry on paper towel 1-2 weeks.","Dry processing (beans, peas, lettuce, peppers): Remove from pod/fruit, dry thoroughly 2-4 weeks.","Store in airtight container with silica gel or powdered milk packet. Label with variety and date."],life:["Onions, parsnips: 1 year","Corn, peppers: 2 years","Beans, peas, tomatoes: 4-5 years","Lettuce: 6 years"]},
+    {name:"Natural Pest Control",cat:"farming",steps:["Companion planting: Marigolds repel nematodes and aphids. Nasturtiums trap aphids. Basil repels flies and mosquitoes. Mint repels ants and cabbage moths (but invasive — plant in pots).","Diatomaceous earth: Sprinkle around plants — microscopic sharp edges cut soft-bodied insects. Reapply after rain.","Handpicking: Remove caterpillars, beetles, slugs at dawn/dusk.","Soap spray: 1 tbsp castile soap per quart water. Spray aphids, mites, whiteflies. Rinse after 2 hours to avoid leaf burn.","Beer traps: Bury shallow dish of beer to catch slugs.","Bird houses: Attract insect-eating birds."]},
+    {name:"Soil Basics",cat:"farming",steps:["Sandy: drains fast, low nutrients — add compost.","Clay: holds water, poor drainage — add sand and organic matter.","Loam: ideal mix of sand, silt, clay.","Never walk on planting beds (compacts soil)","Mulch 2-3 inches to retain moisture and regulate temperature","Cover crops: clover, vetch, rye improve soil over winter","Rotate crops: don't plant same family in same spot yearly to prevent disease buildup"],note:"Jar test: Fill jar with soil and water, shake, let settle 24hrs. Sand bottom, silt middle, clay top. Ideal is 40% sand, 40% silt, 20% clay."}
+  ],
+  medical: [
+    {name:"Wound Care in the Field",cat:"medical",steps:["Control bleeding: Direct pressure with clean cloth for 10-15 minutes. Elevate limb above heart if possible.","Clean wound: Flush with clean water or diluted betadine. Remove visible debris with tweezers (sterilize in flame first).","Do NOT close dirty wounds in field — leave open to drain.","Dress: Apply thin layer of antiseptic if available. Cover with sterile gauze or clean cloth. Change daily.","Watch for infection: Increasing redness, warmth, swelling, pus, red streaks (lymphangitis), fever."],natural:["Honey: Natural antibiotic, apply to clean wound under dressing.","Pine resin: Antiseptic, waterproof sealant for small cuts.","Yarrow (Achillea): Crush leaves, apply to stop bleeding (styptic).","Plantain poultice: Crush leaves, apply to draw out splinters and soothe bites."],tetanus:"Dirty puncture wounds carry tetanus risk. If no booster in 5+ years, evacuation is priority."},
+    {name:"Sprains & Fractures",cat:"medical",steps:["Sprain — RICE: Rest, Ice (cold stream/pack), Compression (wrap), Elevation. Test weight-bearing after 24-48 hours. Willow bark tea or poultice for pain (natural salicin/aspirin).","Fracture — Signs: Deformity, grinding, inability to bear weight, point tenderness. Splint above and below joint. Pad splints with clothing. Check circulation after splinting (capillary refill, warmth, color, sensation). Open fracture: Cover bone with moist clean dressing. Do NOT push bone in."],note:"Fractures in wilderness are evacuation priorities unless you can self-rescue."},
+    {name:"Hypothermia",cat:"medical",steps:["Signs: Shivering (may stop in severe cases), confusion, slurred speech, clumsiness, drowsiness, paradoxical sensations (feeling hot, removing clothes).","STOP exposure: Get out of wind/rain/cold immediately.","Change into dry clothes if any exist. Wet clothes lose 90% of insulation.","Warm core first, not extremities: Warm chest, neck, armpits, groin. Cold blood from limbs returning to core can cause cardiac arrest.","Warm liquids ONLY if conscious and can swallow. No alcohol.","Huddle with warm person in sleeping bag (shared body heat).","Severe: Handle gently. Rough movement can trigger heart arrhythmia. Evacuate."],prevention:["Cotton kills — wears wet, dries slowly, loses insulation. Use wool or synthetic.","Layer system: wicking base, insulating mid, wind/water shell.","Eat calories — shivering burns massive energy.","Stay dry — sweat management is critical."]},
+    {name:"Heat Exhaustion & Heat Stroke",cat:"medical",steps:["Heat Exhaustion: Heavy sweating, cool skin, dizziness, nausea, muscle cramps, fatigue. Rest in shade, cool water (small sips frequently), loosen clothing, fan and mist skin, salt replacement if sweating heavily.","Heat Stroke (EMERGENCY): Hot dry skin OR profuse sweating, throbbing headache, confusion, altered mental state, high body temp (104°F+), seizures, unconsciousness. Cool immediately — immerse in cold water if possible (most effective). Or ice packs to neck, armpits, groin. Fan aggressively. Evacuate — organ damage occurs rapidly above 105°F."],note:"Heat stroke can kill in minutes. Mental status change is the key differentiator from exhaustion."},
+    {name:"CPR (Cardiopulmonary Resuscitation)",cat:"medical",steps:["Check scene safety.","Check responsiveness: Shake and shout.","Call for help / send for rescue if others present.","Open airway: Head tilt, chin lift.","Check breathing: Look, listen, feel for 10 seconds.","If not breathing: Start compressions.","Compressions: 100-120 per minute, 2 inches deep, center of chest, allow full recoil. Lock elbows, use body weight.","30 compressions : 2 rescue breaths (if trained). If untrained, hands-only CPR is effective.","Continue until: victim breathes, AED arrives, rescuers take over, or you are physically unable."],note:"In wilderness, CPR survival is low without rapid evacuation. Focus on activating rescue systems."}
+  ],
+  foraging: [
+    {name:"Universal Edibility Test",cat:"foraging",steps:["1. Separate the plant into parts: leaves, stems, roots, buds, flowers. Test ONE part at a time.","2. Smell: Crush and sniff. If it smells like almonds, peach pits, or bitter marzipan = possible cyanide. Strong musty/foul = avoid.","3. Skin test: Rub on inner wrist or elbow. Wait 15 minutes. If rash, burning, numbness = do not eat.","4. Lip test: Touch small piece to lip. Wait 3 minutes. Tingling, burning, numbness = spit out and avoid.","5. Tongue test: Hold small piece on tongue. Wait 15 minutes. Any adverse reaction = spit and avoid.","6. Chew and spit: Chew thoroughly, spit out. Wait 15 minutes. Nausea, cramping, dizziness = avoid.","7. Swallow test: Eat a small amount (1 teaspoon). Wait 8 hours. Drink water, eat nothing else. If no ill effects, eat 1/4 cup. Wait 8 more hours.","8. If still safe: The part is edible in the way you prepared it. Boiling may make some plants safe that are toxic raw."],warn:"This test does NOT work for mushrooms. Never eat an unidentified mushroom. Some toxins are cumulative or delayed. When in doubt, leave it out."},
+    {name:"Foraging Rules & Ethics",cat:"foraging",steps:["100% positive ID: If you are not absolutely certain, do not eat.","Check for lookalikes: Many edible plants have deadly twins. Learn the dangerous ones first.","Harvest sustainably: Take no more than 1/3 of a stand. Leave roots if you only need tops. Spread seeds when possible.","Avoid contaminated areas: Roadsides (lead), industrial areas, sprayed fields, under power lines (herbicide), downstream from mines.","Wash thoroughly: Giardia, animal feces, pesticides, and parasites are surface contaminants.","Start small: Even safe plants can cause individual allergic reactions. Try a small amount first.","Keep a sample: If you get sick, having the exact plant helps medical treatment.","Learn local flora: Regional guides are more accurate than general apps."],note:"The best foragers know more about poisonous plants than edible ones."},
+    {name:"Seasonal Foraging Calendar (Temperate)",cat:"foraging",steps:["Early Spring (March-April): Dandelion greens, nettle tops, chickweed, wild garlic/ramps, fiddlehead ferns (ostrich only), violet leaves and flowers, spruce tips.","Late Spring (May-June): Cattail shoots, milkweed shoots (boiled), plantain, lamb's quarters, purslane, wild strawberries, mulberries, serviceberries.","Summer (July-Aug): Berries (blackberry, raspberry, blueberry, elderberry — cooked), wild plums, purslane, amaranth, lamb's quarters, daylily buds, milkweed pods (young), cattail pollen.","Fall (September-Oct): Acorns (leach tannins), hickory nuts, walnuts, beechnuts, pine nuts, rose hips, crabapples, persimmons (after frost), Jerusalem artichoke tubers, burdock root.","Winter (November-Feb): Pine needles (tea), inner bark (pine, birch, aspen, elm — emergency only), cattail rhizomes, rose hips (if not rotten), wintergreen berries, chickweed (in mild climates), frozen persimmons."],note:"Exact timing varies by latitude and elevation. Observe local phenology."},
+    {name:"Mushroom Warning",cat:"foraging",steps:["NEVER eat a mushroom based on AI or photo matching alone.","Deadly Amanitas (Destroying Angel, Death Cap) kill slowly and painfully. Symptoms delayed 6-24 hours.","False Morels (Gyromitra) contain MMH — rocket fuel toxin. Some people eat after parboiling; many experts say avoid entirely.","Even experienced mycologists use spore prints, chemical tests, and microscopic features.","If you intend to forage mushrooms, find a local expert and take a field course. No app can replace in-person training."],warn:"The Universal Edibility Test does NOT apply to fungi. Some mushroom toxins are heat-stable and water-soluble. Cooking does not make all mushrooms safe."}
+  ],
+  husbandry: [
+    {name:"Backyard Chickens",cat:"husbandry",steps:["Housing: Coop needs 3-4 sq ft per bird inside, 10 sq ft per bird in run. Ventilation without drafts. Roost bars 2ft off ground. Nesting boxes 1 per 3-4 hens, dark and private.","Feed: Layer pellets (16% protein) plus kitchen scraps, greens, grit. Free-range if safe from predators. Always provide fresh water.","Predators: Secure with hardware cloth (not chicken wire — raccoons rip through). Bury wire 12 inches deep. Close coop at dusk.","Health: Check for mites (dust bath with diatomaceous earth), pasty butt in chicks, respiratory signs (sneezing, discharge = isolate).","Eggs: Collect daily. Unwashed eggs keep longer (bloom intact). Wash only if dirty, then refrigerate.","Breeding: Rooster not needed for eggs. If breeding, 1 rooster per 8-12 hens. Incubate eggs 21 days at 99.5°F, 50-55% humidity."],note:"Chickens are the gateway livestock. Low space, high protein return."},
+    {name:"Goats (Dairy & Brush Control)",cat:"husbandry",steps:["Housing: 3-sided shelter, dry bedding, 15 sq ft per goat minimum. Strong fencing — goats are escape artists. Electric fence or woven wire with small openings.","Feed: Browse (brush, weeds, leaves) is primary. Supplement with hay, grain for pregnant/lactating does. Mineral block with copper (goats need more than sheep).","Water: Fresh clean water always. Goats are picky about dirty water.","Health: Hoof trim every 6-8 weeks. FAMACHA scoring for parasites (check eyelid color — pale = worm load). Vaccinate for CDT annually.","Breeding: Doe cycles every 21 days in fall. Gestation 150 days. Kids need colostrum within 1 hour.","Milk: Nigerian Dwarfs and Nubians are best for small homesteads. Milk 1-2 gallons per day depending on breed."],note:"Goats clear brush, provide milk, meat, and fiber (Angora, Cashmere). They are herd animals — never keep one alone."},
+    {name:"Meat Rabbits",cat:"husbandry",steps:["Housing: Wire cages with solid resting board, 30x30x18 inches per adult. Protect from rain and wind. Keep bucks separate to prevent fighting.","Feed: High-quality pellets (16-18% protein), unlimited timothy hay, fresh greens gradually to prevent bloat. Water bottles or crocks.","Breeding: Does can breed at 6 months, bucks at 7. Gestation 31 days. Kindling box provided 28 days after breeding. Wean at 8 weeks.","Processing: 8-12 weeks for fryers. Cull humanely with quick cervical dislocation or broomstick method. Hang, bleed, skin, gut immediately. Chill carcass.","Health: Check teeth (malocclusion is genetic cull), ears for mites/canker, fur for wool block. Snuffles (pasteurella) is contagious — cull affected animals."],note:"Rabbits are the most efficient meat converters — 6 lbs of feed per 1 lb of meat. Quiet, small space, no noise complaints."},
+    {name:"Honeybees",cat:"husbandry",steps:["Equipment: Langstroth hive, smoker, hive tool, veil/gloves. Start with 2 hives to compare health.","Location: Morning sun, afternoon shade, windbreak, water source nearby. Face entrance southeast.","Installation: Package bees or nucleus colony. Install queen in cage, release after 3 days when workers accept her.","Management: Inspect every 7-10 days in spring. Look for eggs (confirms queen), capped brood pattern, swarm cells, honey stores.","Swarm prevention: Add supers before they need them. Split hives in spring. Catch swarms — free bees.","Harvest: Extract when 80% of comb is capped. Spin in extractor, strain, bottle. Leave 60+ lbs for winter in cold climates.","Pests: Varroa mites (treat with oxalic acid vapor, formic acid, or apiguard). Small hive beetle (trap with oil). Wax moth (keep strong hives, freeze drawn comb)."],note:"Bees pollinate 1/3 of your garden crops. Honey is the only food that never spoils. Stings become less frequent with gentle handling."},
+    {name:"Basic Veterinary First Aid",cat:"husbandry",steps:["Wounds: Clean with iodine or dilute chlorhexidine. Apply antibiotic ointment. Wrap if on limb. Fly strike is deadly — keep wounds clean and covered.","Bloat (ruminants): Remove feed. Walk animal. Drench with vegetable oil and baking soda. Severe bloat requires trochar (emergency vet procedure).","Egg bound (hens): Warm soak 20 min, calcium supplement, lubricate vent with KY jelly. Massage gently.","Mastitis (dairy): Hot compress, milk out completely, antibiotic if severe. Discard milk during treatment.","Birthing issues: Pull only if both feet and head present. Pull in arc of neck, straight back, then downward. If malpresented, call vet or experienced breeder.","Quarantine: New animals 30 days minimum. Separate sick animals immediately. Biosecurity prevents total flock/herd loss."],note:"Prevention is cheaper than treatment. Good nutrition, clean water, adequate space, and vaccination prevent 90% of problems."}
+  ],
+  fire: [
+    {name:"Bow Drill Fire",cat:"fire",steps:["Materials: Dry soft wood for spindle and hearth (cottonwood, cedar, willow, basswood, mullein stalk). Press thumbnail into wood — if leaves a mark it's too green.","Hearth board: flat, dry, 3/4 inch thick. Carve round depression slightly off-center. Cut V-notch from depression to edge. Place bark under notch to catch coal.","Spindle: straight, smooth, 16-18 inches. Cone-shaped bottom; taper top to fit handhold.","Bow: curved branch, non-stretchy cordage (paracord, rawhide, yucca). One wrap around spindle.","Handhold: hard wood or stone socket. Lubricate socket with pine resin or nose grease to reduce friction at top.","Technique: Kneel, left foot on board. Left wrist braced against shin. Long even strokes, moderate pressure. Smoke → black powder in notch → glowing coal.","Transfer coal to bark, fold into tinder bundle, blow gently from below until flame erupts."],warn:"Humidity destroys success. Practice before you need it. All materials must be bone dry."},
+    {name:"Hand Drill Fire",cat:"fire",steps:["Harder than bow drill — requires very dry conditions.","Spindle: very straight, light, 24-30 inches (mullein, yucca, or dried goldenrod stalk).","Hearth: dry cedar, sotol, or basswood with notch setup.","Spin between palms, walking hands downward continuously. Reach bottom fast — that's where coal forms from friction heat buildup.","Slide hands back to top quickly and repeat without stopping."],warn:"Nearly impossible in humidity above 50%. Best in dry summer or desert conditions."},
+    {name:"Flint & Steel",cat:"fire",steps:["Steel: high-carbon steel knife back, file, or ferro rod.","Striking stone: true flint, chert, quartzite, or obsidian — needs a sharp edge.","Char cloth: burn cotton in sealed tin until black but not ash. Best ember catcher.","Strike steel downward against sharp stone edge at 30-45°. Sparks land on char cloth.","Glowing dot on char cloth → fold into tinder bundle → blow gently to flame."],note:"A ferro rod (ferrocerium) lasts thousands of strikes even when wet. Always carry one."},
+    {name:"Solar Fire",cat:"fire",steps:["Works only with direct bright sunlight.","Tools: magnifying glass, reading glasses, water-filled clear bag or bottle base, polished can bottom.","Focus light to single point on dark tinder (char cloth or dark amadou ideal).","Hold steady for 10-30 seconds until tinder smokes, then glows.","Transfer glowing tinder to bundle and blow to flame."],note:"Even partial cloud cover reduces effectiveness dramatically. Combine with dark char cloth for best results."},
+    {name:"Fire Lays",cat:"fire",steps:["Teepee: conical stack around tinder. Fast ignition, good for boiling. Burns out quickly.","Log cabin: square alternating stack with tinder inside. Long even burn. Best for cooking.","Star fire: 3-5 logs pointed inward like spokes. Push in as they burn. Minimal wood, easy maintenance.","Long fire: two parallel logs, fire between. Excellent cooking coals. Good for overnight warmth.","Dakota hole: two connected pits — fire in one, air tunnel from second. Smokeless, efficient, wind-resistant.","Trench fire: fire in 12-inch dug trench. Less visible at night. Wind-resistant."],warn:"Build on mineral soil or rock. Clear 3ft radius. Drown coals completely before leaving — test with back of hand from 12 inches."}
+  ],
+  trapping: [
+    {name:"Squirrel Pole",cat:"trapping",desc:"Highest return-on-effort trap in wooded areas.",steps:["Find log or pole leaning against heavily-used squirrel tree (look for middens, claw marks, nut caches).","Attach multiple wire snares every 12 inches along pole.","Snare loop: 2-3 inch diameter, 1 inch above pole. Squirrel catches neck as it runs along pole.","24-gauge snare wire or 2-ply paracord inner strand works well.","Check every 4-6 hours. Squirrels run the same poles repeatedly — multiple snares dramatically improve yield."]},
+    {name:"Figure-4 Deadfall",cat:"trapping",steps:["Three notched sticks create interlocking figure-4 shape supporting heavy flat rock (minimum 5x animal weight).","Vertical stick: pointed into ground, notch near top holds diagonal.","Diagonal stick: rests in vertical notch, other end supports rock.","Bait stick (horizontal): notched to lock against vertical, bait on far end.","Animal disturbs bait → figure-4 collapses → rock falls.","Bait: peanut butter, nuts, berries, animal fat. Place in active trails or near burrows."],warn:"Check every 4-6 hours. Animals that escape traps learn and avoid them."},
+    {name:"Simple Rabbit Snare",cat:"trapping",steps:["Wire: 24-26 gauge galvanized or heavy monofilament.","Loop: fist-size (3-4 inches diameter). Hang 4 inches above ground in active rabbit run.","Find runs by looking for droppings, compressed vegetation, tracks in mud.","Anchor to sturdy stake or branch. Leave 12-18 inches of slack wire between anchor and loop.","Minimize scent: wear gloves, rub snare with dirt or rabbit droppings.","Check every 4-6 hours — caught animals suffer and attract predators."],warn:"Placement in the right run matters more than bait. Find natural funnels and channels."},
+    {name:"Paiute Deadfall",cat:"trapping",steps:["More sensitive trigger than figure-4. Better for small animals and light rocks.","Toggle stick supports rock. Cordage from toggle to trigger stick.","Trigger stick barely rests in notch of vertical support.","Any disturbance to trigger stick drops rock instantly.","Use flattest, heaviest rock available for clean kills."]},
+    {name:"Bird Snare",cat:"trapping",steps:["Multiple small loops (1-1.5 inch) of thin cordage placed on feeding platform or perch.","Bait: grain, berries, insects, bread crumbs.","Birds step into loops; noose tightens when they try to fly.","Also effective: loops spaced 2 inches apart on horizontal branch where birds commonly perch."],note:"Birds abundant but wary — multiple snares in different locations improves odds."}
+  ],
+  fishing: [
+    {name:"Improvised Hook & Line",cat:"fishing",steps:["Hook materials: safety pin bent to hook shape, wire, carved bone, carved hardwood thorn, bent nail.","Gorge hook alternative: sharpened twig or bone piece tied at center. Fish swallows it, sets sideways when pulled.","Line: paracord inner strand (15-30 lb), plant fiber cordage, boot lace.","Bait: earthworms (best universal bait), grubs, insects, crayfish tails, cut meat.","Rig: small stone weight near hook for bottom fishing. No float needed.","Set multiple lines simultaneously — check every 20-30 minutes during day, hourly at night."]},
+    {name:"Fish Trap (Basket Weir)",cat:"fishing",desc:"Passive trap, highest effort-to-return ratio.",steps:["Weave green flexible branches (willow, osier) into cone or cylinder shape.","Inner funnel: cone pointing inward with narrow end inside trap. Fish swim in, can't find exit.","Bait with fermented grain, crushed insects, or meat scraps suspended inside.","Weight with rocks, place opening facing upstream current.","Best at night in slow water near reed beds or undercut banks.","Check at dawn — fish feed nocturnally near structure."]},
+    {name:"Trotline",cat:"fishing",steps:["Horizontal line stretched across stream or between stakes in lake/pond.","Attach drop lines with hooks every 3-4 feet. Set at varying depths.","Bait all hooks. Anchor both ends firmly. Mark with visible branch.","Set at dusk (fish most active at night). Check at dawn.","Re-bait and remove catches every 4-8 hours."]},
+    {name:"Reading Water",cat:"fishing",steps:["Fish concentrate in specific spots: behind rocks (eddy), undercut banks, shade, at depth changes.","Riffles (fast broken water): high oxygen → fish feed here at dawn and dusk.","Outside bend of rivers: deep water, fish hold here during day.","Inflows and outflows: nutrients concentrate here. Fish stack up.","Surface disturbance = fish feeding. Match bait to what insects are hatching.","In summer: fish go deep (cooler). In spring/fall: fish are shallow and active. Fish with sun/clouds (not bright midday sun in clear water)."]},
+    {name:"Primitive Fishing Methods",cat:"fishing",steps:["Spearing: sharpen long straight stick. Submerge tip underwater while stationary. Aim 6 inches below apparent position (refraction). Strike fast and straight.","Stone weir: V-shaped rock dam across shallow stream, opening pointing downstream. Fish swim in, trapped in apex.","Hand-noodling: reach under rocks and undercut banks in clear water. Catfish and carp hide there. Let them bite, grip firmly and pull.","Tidal pools: at low tide, collect by hand — crabs, shellfish, small fish."],warn:"Most primitive methods are illegal except in genuine survival emergencies. Know local laws."}
+  ],
+  navigation: [
+    {name:"Terrain Association",cat:"navigation",steps:["Always know your last confirmed position. Navigate one leg at a time to identifiable features.","Prominent features: ridges, valleys, rivers, peaks, roads. Match what you see to mental map.","All water flows downhill — following stream downhill almost always leads toward civilization.","Ridgelines: easier travel, better visibility, but exposed to weather. Choose based on conditions.","Baseline navigation: identify a large linear feature (road, river, power line) as target. Navigate toward it when lost.","Micro-navigation: pick visible aiming points 200m ahead. Walk to each. Prevents drift."]},
+    {name:"Dead Reckoning",cat:"navigation",steps:["Track direction + distance + time from last known position.","Pace count: count every time left foot strikes = one pace. ~62 paces per 100m on flat ground.","Keep pebbles in one pocket, move to other pocket every 100 paces. 10 pebbles = 1km.","Uphill adds paces, downhill reduces them. Rough terrain: add 20-30%.","Record direction changes and distances. Sketch map on paper or bark.","Dead reckoning accumulates error — verify against terrain features as often as possible."]},
+    {name:"Navigation by Sun",cat:"navigation",steps:["Sun rises roughly east, sets roughly west — exact bearing varies by season.","Solar noon: sun is due south in N hemisphere, due north in S hemisphere. Highest point in sky.","Watch method (N hemisphere): point hour hand at sun. Halfway between hour hand and 12 o'clock is approximately south.","Shadow stick: mark shadow tip, wait 15 min, mark again. Line between marks = east-west. First mark = west.","Sunrises/sets near true east/west at equinoxes. NE/NW in summer, SE/SW in winter (N hemisphere)."]},
+    {name:"Following Water to Safety",cat:"navigation",steps:["All water flows downhill and eventually reaches civilization.","Follow streams downstream. They grow bigger and eventually join rivers.","Rivers historically = human settlements. Keep following downstream.","Do not cross rivers unless necessary — they may become impassable gorges downstream.","If stream enters steep canyon: stop. Scout ahead before committing. Look for a ridge route instead.","Lakes in closed basins (rare): find lowest point to determine if there is an outflow or not."],warn:"Follow water downhill but always look ahead. Canyons and gorges trap people who commit without scouting."},
+    {name:"Pace Count & Distance",cat:"navigation",steps:["Calibrate: walk 100m on flat ground and count paces. Average adult: 62-65 paces per 100m.","Pocket system: start with 9 pebbles in left pocket. Move one to right every 100 paces. When left empty = 900m traveled.","Ranger beads: tied cord with beads — one bead per 100 paces on bottom section, one per 1km on top.","Night: reduce speed estimate by 50%. Navigation accuracy decreases significantly in dark.","Slope correction: add 15% for moderate slopes, 30%+ for steep slopes.","The goal is situational awareness, not GPS precision."]}
+  ],
+  weather: [
+    {name:"Reading Clouds",cat:"weather",steps:["Cirrus (wispy, very high): fair now, but change in 24-48 hrs. Spreading = rain within 24 hrs.","Cumulus (puffy flat-base white): fair if small. Growing tall through afternoon = thunderstorm forming.","Cumulonimbus (towering anvil-top, dark base): thunderstorm imminent. Seek shelter NOW.","Nimbostratus (low featureless gray): steady prolonged rain for hours.","Altocumulus (fish scale / mackerel sky): fair today, weather change in 24-36 hrs.","Stratus (low uniform gray): drizzle, fog, possible clearing or persistent overcast."],warn:"In mountains: conditions change 10x faster than in valleys. What looks distant can arrive in minutes."},
+    {name:"Storm Warning Signs",cat:"weather",steps:["Rapidly building cumulus through afternoon = thunderstorm in 2-4 hours.","Halo around sun or moon = ice crystals = rain within 24 hours.","Wind shifting counterclockwise (N hemisphere) = storm approaching.","Rapid temperature drop = cold front. Strong wind and rain likely within hours.","Barometric drop (animals restless, joints ache) = storm coming.","Red sky in morning = moisture from west = rain likely. Red sky at night = fair.","Campfire smoke presses down = low pressure = change coming.","Sounds carry unusually far = low pressure, moist air = rain approaching."]},
+    {name:"Lightning Safety",cat:"weather",steps:["30/30 rule: thunder within 30 seconds of lightning = seek shelter. Wait 30 min after last thunder.","Leave ridges, peaks, open terrain, and lone trees immediately at first sign.","Avoid: tall isolated trees, water, metal fences, cave entrances (ground current danger).","Best shelter: depression in uniform forest, dense shrubs, or closed vehicle.","Lightning crouch: crouch on balls of feet, feet together, head down, hands over ears. Do NOT lie flat.","Spread group members 50+ feet apart to reduce mass casualty.","After victim struck: safe to touch. Start CPR immediately — cardiac arrest is main cause of death."]},
+    {name:"Natural Weather Indicators",cat:"weather",steps:["Pine cones: open = dry/fair; closing = moisture rising = rain coming.","Rope and hair go limp in rising humidity = rain coming in hours.","Campfire smoke straight up = high pressure, fair. Swirling and pressing down = storm coming.","Birds fly low, insects disappear, cattle lie down = storm within hours.","Strong earthy smell from soil (petrichor) = rain imminent.","Heavy morning dew on grass = fair day ahead. No dew = cloud cover = possible rain.","Fish feeding near surface aggressively = low pressure change coming."]},
+    {name:"Cold Weather Hazards",cat:"weather",steps:["Hypothermia: shivering stops = severe stage = emergency. Treat before shivering stops.","Cotton kills: wet cotton loses 97% insulation. Wool or synthetic only in cold.","Wind chill: 0°C with 30km/h wind = -10°C effective. Wind is the multiplier.","Wet-cold more dangerous than dry-cold: 5°C rain > -15°C dry calm for hypothermia risk.","Never sleep on bare ground: cold ground pulls heat 25x faster than cold air.","Layer system: wicking base, insulating mid (wool/fleece), wind/waterproof shell.","Calorie consumption: shivering burns 400+ cal/hr. Eat fats for sustained warmth."],warn:"Mild hypothermia progresses to severe deceptively fast. Act on shivering — don't wait for confusion."}
+  ]
+};
+
+const AllEntries = [];
+Object.keys(SurvivalDB).forEach(k => SurvivalDB[k].forEach((item,i) => { item._key=k; item._idx=i; AllEntries.push(item); }));
+
+// ===================== APP =====================
+const App = {
+  model: null, camStream: null, camFacing: 'environment', netOnline: navigator.onLine,
+  map: null, mapTrack: null, tracking: false, trackCoords: [], waypoints: [],
+  stepCount: 0, stepping: false, stepLastAcc: 0, stepStartTime: null,
+
+  init() {
+    this.updateNetBadge();
+    window.addEventListener('online', () => { this.netOnline = true; this.updateNetBadge(); });
+    window.addEventListener('offline', () => { this.netOnline = false; this.updateNetBadge(); });
+    this.registerSW();
+    this.renderOfflineGuide();
+    this.wiki.render(AllEntries);
+    this.scanner.init();
+    this.tools.init();
+    this.steps.init();
+    // Dismiss loader immediately once init is complete
+    const l = document.getElementById('loader');
+    if (l) { l.style.display = 'none'; }
+  },
+
+  renderOfflineGuide() {
+    const guideBox = document.getElementById('wiki-offline-guide');
+    if (!guideBox) return;
+    guideBox.innerHTML = '<div class="card" style="border-color:var(--accent);background:rgba(0,230,118,.05);margin-bottom:12px">' +
+      '<h3 style="color:var(--accent);margin:0 0 8px">📖 How to Use This App Offline</h3>' +
+      '<p style="font-size:.82rem;color:var(--text2);line-height:1.6;margin-bottom:10px">This app works entirely without internet after initial setup. Follow these steps:</p>' +
+      '<ol style="font-size:.82rem;color:var(--text2);padding-left:18px;line-height:1.8;margin:0">' +
+        '<li><strong>Download the file</strong> — Save <code>SurvivalAI_v4.html</code> to your phone or laptop.</li>' +
+        '<li><strong>Open once while online</strong> — Use Chrome, Safari, or Edge. Allow camera and location permissions when prompted.</li>' +
+        '<li><strong>Cache the AI model</strong> — On the Scanner tab, tap <strong>Enable Camera</strong> then <strong>Analyze</strong>. This downloads ~25MB of AI vision data.</li>' +
+        '<li><strong>Cache map tiles</strong> — Go to the Map tab, pan and zoom around your area. Tiles save automatically.</li>' +
+        '<li><strong>Go offline</strong> — Turn on airplane mode or enter a dead zone. The app continues working.</li>' +
+        '<li><strong>Re-open anytime</strong> — Open the saved HTML file directly from your file manager. No server needed.</li>' +
+      '</ol>' +
+      '<p style="font-size:.78rem;color:var(--warning);margin-top:10px;margin-bottom:0">⚠️ The AI scanner requires that first online download. Without it, use Manual ID Guides and Wiki search instead.</p>' +
+    '</div>';
+  },
+
+  updateNetBadge() {
+    const el = document.getElementById('net-badge');
+    if (!el) return;
+    el.textContent = this.netOnline ? 'Online' : 'OFFLINE';
+    el.className = 'badge ' + (this.netOnline ? 'online' : 'offline');
+  },
+
+  setTab(name) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+    const tab = document.getElementById('tab-' + name);
+    if (tab) tab.classList.add('active');
+    const idx = ['scanner','wiki','map','tools'].indexOf(name);
+    const navBtn = document.querySelector('nav button:nth-child(' + (idx + 1) + ')');
+    if (navBtn) navBtn.classList.add('active');
+    if (name === 'map') {
+      if (!this.map || !this.map.initDone) this.map.init();
+      setTimeout(() => { if (this.map && this.map.leaflet) this.map.leaflet.invalidateSize(); }, 300);
+    }
+    // Cleanup tool listeners when leaving tools tab
+    if (name !== 'tools') {
+      App.tools.show('menu');
+      App.compass.detachListeners();
+    }
+  },
+
+  registerSW() {
+    if (!('serviceWorker' in navigator)) return;
+    const swCode = `const CACHE='survival-v5'; const CORE=[self.location.pathname,'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css','https://unpkg.com/leaflet@1.9.4/dist/leaflet.js']; self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(CORE)).catch(()=>{})); self.skipWaiting();}); self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));}); self.addEventListener('fetch',e=>{const url=e.request.url; const cacheFirst=['tile.openstreetmap.org','cdn.jsdelivr.net','unpkg.com']; const shouldCacheFirst=cacheFirst.some(d=>url.includes(d)); if(shouldCacheFirst){e.respondWith(caches.match(e.request).then(r=>{if(r)return r; return fetch(e.request,{mode:'cors'}).then(resp=>{if(resp&&resp.status===200){const clone=resp.clone(); caches.open(CACHE).then(c=>c.put(e.request,clone));} return resp;}).catch(()=>new Response('',{status:503}));}));}else{e.respondWith(fetch(e.request).then(resp=>{if(resp&&resp.status===200&&(e.request.method==='GET')){const clone=resp.clone(); caches.open(CACHE).then(c=>c.put(e.request,clone));} return resp;}).catch(()=>caches.match(e.request).then(r=>r||new Response('Offline',{status:503})));}});`;
+    const blob = new Blob([swCode], {type: 'application/javascript'});
+    navigator.serviceWorker.register(URL.createObjectURL(blob)).catch(()=>{});
+  },
+
+  scanner: {
+    init() {
+      // Show overlay — user must explicitly grant camera
+      const overlay = document.getElementById('cam-start-overlay');
+      if (overlay) overlay.style.display = 'flex';
+      // Check if getUserMedia is even available
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        App.scanner.showCamError('Camera not supported in this browser. Use Chrome or Safari.');
+      }
+    },
+    showCamError(msg) {
+      const err = document.getElementById('cam-error-msg');
+      if (err) { err.textContent = msg; err.style.display = 'block'; }
+    },
+    async startCamUser() {
+      const err = document.getElementById('cam-error-msg');
+      if (err) err.style.display = 'none';
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        App.scanner.showCamError('Camera API not available. Open in Chrome or Safari.');
+        return;
+      }
+      if (App.camStream) { App.camStream.getTracks().forEach(t => t.stop()); }
+      try {
+        const constraints = { video: { facingMode: { ideal: App.camFacing }, width: {ideal: 1280}, height: {ideal: 720} } };
+        App.camStream = await navigator.mediaDevices.getUserMedia(constraints);
+        const vid = document.getElementById('cam-video');
+        if (vid) { vid.srcObject = App.camStream; await vid.play(); }
+        const overlay = document.getElementById('cam-start-overlay');
+        if (overlay) overlay.style.display = 'none';
+        const hint = document.getElementById('cam-hint');
+        if (hint) hint.textContent = 'Point camera at subject';
+      } catch(e) {
+        let msg = 'Camera access denied.';
+        if (e.name === 'NotAllowedError') msg = 'Camera permission denied. Allow camera access in browser settings and refresh.';
+        else if (e.name === 'NotFoundError') msg = 'No camera found on this device.';
+        else if (e.name === 'NotReadableError') msg = 'Camera is in use by another app.';
+        else if (e.name === 'OverconstrainedError') {
+          // Try fallback without facingMode constraint
+          try {
+            App.camStream = await navigator.mediaDevices.getUserMedia({ video: true });
+            const vid = document.getElementById('cam-video');
+            if (vid) { vid.srcObject = App.camStream; await vid.play(); }
+            const overlay = document.getElementById('cam-start-overlay');
+            if (overlay) overlay.style.display = 'none';
+            return;
+          } catch(e2) { msg = 'Could not access camera.'; }
+        }
+        App.scanner.showCamError(msg);
+      }
+    },
+    async startCam() {
+      if (App.camStream) { App.camStream.getTracks().forEach(t => t.stop()); App.camStream = null; }
+      try {
+        const constraints = { video: { facingMode: { ideal: App.camFacing }, width: {ideal: 1280}, height: {ideal: 720} } };
+        App.camStream = await navigator.mediaDevices.getUserMedia(constraints);
+        const vid = document.getElementById('cam-video');
+        if (vid) { vid.srcObject = App.camStream; await vid.play(); }
+        const overlay = document.getElementById('cam-start-overlay');
+        if (overlay) overlay.style.display = 'none';
+      } catch(e) {
+        try {
+          App.camStream = await navigator.mediaDevices.getUserMedia({ video: true });
+          const vid = document.getElementById('cam-video');
+          if (vid) { vid.srcObject = App.camStream; await vid.play(); }
+          const overlay = document.getElementById('cam-start-overlay');
+          if (overlay) overlay.style.display = 'none';
+        } catch(e2) { App.scanner.showCamError('Could not switch camera.'); }
+      }
+    },
+    async analyze() {
+      const badge = document.getElementById('ai-badge');
+      const vid = document.getElementById('cam-video');
+      // Check camera is active and streaming
+      if (!App.camStream || !vid || !vid.srcObject) {
+        const box = document.getElementById('ai-results');
+        if (box) box.innerHTML = '<div class="card"><p style="color:var(--warning)">Please enable the camera first, then tap Analyze.</p></div>';
+        return;
+      }
+      if (vid.readyState < 2 || vid.videoWidth === 0) {
+        const box = document.getElementById('ai-results');
+        if (box) box.innerHTML = '<div class="card"><p style="color:var(--warning)">Camera is still loading, please wait a moment then try again.</p></div>';
+        return;
+      }
+      if (badge) { badge.textContent = 'AI: Loading...'; badge.style.color = 'var(--warning)'; }
+      if (!App.model) {
+        try { await App.loadModel(); } catch(e) {
+          if (badge) { badge.textContent = 'AI: Offline'; badge.style.color = 'var(--danger)'; }
+          const box = document.getElementById('ai-results');
+          if (box) box.innerHTML = '<div class="card"><div class="disclaimer" style="margin:0"><strong>AI Model Unavailable</strong><br>The AI requires an internet connection the first time to download (~25MB). Once cached, it works offline. Use the Wiki search or Manual ID guides below instead.</div></div>';
+          return;
+        }
+      }
+      const canvas = document.getElementById('cam-canvas');
+      if (!canvas) return;
+      canvas.width = vid.videoWidth;
+      canvas.height = vid.videoHeight;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(vid, 0, 0, canvas.width, canvas.height);
+      if (badge) badge.textContent = 'AI: Analyzing...';
+      try {
+        const predictions = await App.model.classify(canvas);
+        if (badge) { badge.textContent = 'AI: Ready'; badge.style.color = 'var(--accent)'; }
+        App.showResults(predictions);
+      } catch(e) {
+        if (badge) { badge.textContent = 'AI: Error'; badge.style.color = 'var(--danger)'; }
+        const box = document.getElementById('ai-results');
+        if (box) box.innerHTML = '<div class="card"><p style="color:var(--danger)">Analysis failed. Try pointing camera at a clear subject and retrying.</p></div>';
+      }
+    },
+    toggleTorch() {
+      if (!App.camStream) { alert('Enable camera first.'); return; }
+      const track = App.camStream.getVideoTracks()[0];
+      try {
+        const caps = track.getCapabilities ? track.getCapabilities() : {};
+        if (caps.torch) {
+          const currentTorch = track.getSettings().torch || false;
+          track.applyConstraints({advanced: [{torch: !currentTorch}]});
+        } else { alert('Torch not supported on this device.'); }
+      } catch(e) { alert('Torch not supported on this device/browser.'); }
+    },
+    async switchCam() {
+      if (!App.camStream) { App.scanner.showCamError('Enable camera first, then flip.'); return; }
+      App.camFacing = App.camFacing === 'environment' ? 'user' : 'environment';
+      await App.scanner.startCam();
+    }
+  },
+
+  async loadModel() {
+    const lt = document.getElementById('load-text');
+    if (lt) lt.textContent = 'Loading AI vision model (~25MB)...';
+    if (typeof tf === 'undefined' || typeof mobilenet === 'undefined') {
+      await new Promise((resolve, reject) => {
+        const s1 = document.createElement('script');
+        s1.src = 'https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.10.0/dist/tf.min.js';
+        s1.onload = () => {
+          const s2 = document.createElement('script');
+          s2.src = 'https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.0/dist/mobilenet.min.js';
+          s2.onload = resolve;
+          s2.onerror = reject;
+          document.head.appendChild(s2);
+        };
+        s1.onerror = reject;
+        document.head.appendChild(s1);
+      });
+    }
+    await tf.setBackend('webgl');
+    App.model = await mobilenet.load({version: 2, alpha: 1.0});
+  },
+
+  showResults(predictions) {
+    const box = document.getElementById('ai-results');
+    if (!box) return;
+    let html = '<h3 style="margin:8px 0 8px;font-size:.95rem;color:var(--accent2)">AI Analysis</h3>';
+    const top = predictions.slice(0, 3);
+    top.forEach(p => {
+      html += '<div class="ai-guess"><h4>' + p.className.split(',')[0] + '</h4><div class="confidence">Confidence: ' + (p.probability*100).toFixed(1) + '%</div></div>';
+    });
+    const matches = App.findMatches(top);
+    if (matches.length) {
+      html += '<h3 style="margin:12px 0 8px;font-size:.95rem;color:var(--accent2)">Survival Database Matches</h3>';
+      matches.forEach(m => {
+        const safe = m.edible ? '<span class="tag safe">EDIBLE</span>' : m.danger ? '<span class="tag danger">TOXIC</span>' : '<span class="tag info">REFERENCE</span>';
+        html += '<div class="card wiki-item" onclick="this.classList.toggle(\'expanded\')"><h3>' + m.name + ' <small style="font-weight:400;color:var(--text2)">' + (m.sci||'') + '</small> ' + safe + '</h3><div class="wiki-detail">';
+        if (m.habitat) html += '<p><strong>Habitat:</strong> ' + m.habitat + '</p>';
+        if (m.behavior) html += '<p><strong>Behavior:</strong> ' + m.behavior + '</p>';
+        if (m.id) html += '<p><strong>Key ID:</strong></p><ul>' + m.id.map(i=>'<li>'+i+'</li>').join('') + '</ul>';
+        if (m.uses) html += '<p><strong>Uses:</strong></p><ul>' + m.uses.map(u=>'<li>'+u+'</li>').join('') + '</ul>';
+        if (m.warn) html += '<p style="color:var(--danger);margin-top:6px"><strong>Warning:</strong> ' + m.warn + '</p>';
+        if (m.lookalikes) html += '<p style="margin-top:6px"><strong>Lookalikes:</strong> ' + m.lookalikes.join(', ') + '</p>';
+        html += '</div></div>';
+      });
+    } else {
+      html += '<div class="card"><p style="font-size:.85rem">No direct survival database match. Use Manual ID Guides below, or try the Wiki search.</p></div>';
+    }
+    box.innerHTML = html;
+  },
+
+  findMatches(predictions) {
+    const names = predictions.map(p => p.className.toLowerCase());
+    const hits = [];
+    AllEntries.forEach(entry => {
+      const n = entry.name.toLowerCase();
+      const sci = (entry.sci||'').toLowerCase();
+      let score = 0;
+      names.forEach(nm => {
+        if (nm.includes(n) || n.includes(nm.split(' ')[0])) score += 2;
+        if (sci && nm.includes(sci.split(' ')[0])) score += 1;
+      });
+      if (score > 0) hits.push({...entry, score});
+    });
+    return hits.sort((a,b) => b.score - a.score).slice(0, 5);
+  },
+
+  wiki: {
+    currentFilter: 'all',
+    render(items) {
+      const box = document.getElementById('wiki-list');
+      if (!box) return;
+      if (!items.length) { box.innerHTML = '<p style="text-align:center;color:var(--text2);padding:20px">No entries found.</p>'; return; }
+      box.innerHTML = items.map(item => App.wiki.card(item)).join('');
+    },
+    card(item) {
+      const tags = [];
+      if (item.edible) tags.push('<span class="tag safe">EDIBLE</span>');
+      if (item.danger) tags.push('<span class="tag danger">DANGER</span>');
+      if (item.cat === 'shelter') tags.push('<span class="tag info">SHELTER</span>');
+      if (item.cat === 'food') tags.push('<span class="tag info">FOOD/WATER</span>');
+      if (item.cat === 'farming') tags.push('<span class="tag info">FARMING</span>');
+      if (item.cat === 'medical') tags.push('<span class="tag warn">MEDICAL</span>');
+      if (item.cat === 'foraging') tags.push('<span class="tag info">FORAGING</span>');
+      if (item.cat === 'husbandry') tags.push('<span class="tag info">ANIMAL CARE</span>');
+      if (item.cat === 'fire') tags.push('<span class="tag warn">FIRE</span>');
+      if (item.cat === 'trapping') tags.push('<span class="tag info">TRAPPING</span>');
+      if (item.cat === 'fishing') tags.push('<span class="tag info">FISHING</span>');
+      if (item.cat === 'navigation') tags.push('<span class="tag info">NAVIGATION</span>');
+      if (item.cat === 'weather') tags.push('<span class="tag info">WEATHER</span>');
+      let detail = '';
+      if (item.id) detail += '<p><strong>Identification:</strong></p><ul>' + item.id.map(i=>'<li>'+i+'</li>').join('') + '</ul>';
+      if (item.habitat) detail += '<p><strong>Habitat/Behavior:</strong> ' + item.habitat + '</p>';
+      if (item.behavior) detail += '<p><strong>Behavior:</strong> ' + item.behavior + '</p>';
+      if (item.uses) detail += '<p><strong>Uses:</strong></p><ul>' + item.uses.map(u=>'<li>'+u+'</li>').join('') + '</ul>';
+      if (item.materials) detail += '<p><strong>Materials:</strong></p><ul>' + item.materials.map(m=>'<li>'+m+'</li>').join('') + '</ul>';
+      if (item.steps) detail += '<p><strong>Steps:</strong></p><ol>' + item.steps.map(s=>'<li>'+s+'</li>').join('') + '</ol>';
+      if (item.sources) detail += '<p><strong>Sources:</strong></p><ul>' + item.sources.map(s=>'<li>'+s+'</li>').join('') + '</ul>';
+      if (item.purification) detail += '<p><strong>Purification:</strong></p><ul>' + item.purification.map(p=>'<li>'+p+'</li>').join('') + '</ul>';
+      if (item.desc) detail += '<p>' + item.desc + '</p>';
+      if (item.nutrition) detail += '<p><strong>Nutrition:</strong> ' + item.nutrition + '</p>';
+      if (item.shelf) detail += '<p><strong>Shelf Life:</strong> ' + item.shelf + '</p>';
+      if (item.temp) detail += '<p><strong>Temperature:</strong> ' + item.temp + '</p>';
+      if (item.warn) detail += '<p style="color:var(--danger);margin-top:8px"><strong>Warning:</strong> ' + item.warn + '</p>';
+      if (item.lookalikes) detail += '<p style="margin-top:6px"><strong>Lookalikes:</strong> ' + item.lookalikes.join(', ') + '</p>';
+      if (item.pros) detail += '<p><strong>Pros:</strong> ' + item.pros.join('; ') + '</p>';
+      if (item.cons) detail += '<p><strong>Cons:</strong> ' + item.cons.join('; ') + '</p>';
+      if (item.note) detail += '<p><em>' + item.note + '</em></p>';
+      if (item.natural) detail += '<p><strong>Natural/Field Alternatives:</strong></p><ul>' + item.natural.map(n=>'<li>'+n+'</li>').join('') + '</ul>';
+      if (item.tetanus) detail += '<p style="color:var(--warning)">' + item.tetanus + '</p>';
+      if (item.prevention) detail += '<p><strong>Prevention:</strong></p><ul>' + item.prevention.map(i=>'<li>'+i+'</li>').join('') + '</ul>';
+      if (item.life) detail += '<p><strong>Seed Viability:</strong></p><ul>' + item.life.map(i=>'<li>'+i+'</li>').join('') + '</ul>';
+      return '<div class="card wiki-item" onclick="this.classList.toggle(\'expanded\')"><h3>' + item.name + ' <small style="font-weight:400;color:var(--text2)">' + (item.sci||'') + '</small></h3><div style="margin-bottom:4px">' + tags.join('') + '</div><div class="wiki-detail">' + detail + '</div></div>';
+    },
+    search(q) {
+      q = q.toLowerCase();
+      let items = AllEntries;
+      if (this.currentFilter !== 'all') {
+        if (this.currentFilter === 'danger') items = items.filter(i => i.danger);
+        else items = items.filter(i => i.cat === this.currentFilter);
+      }
+      if (q) items = items.filter(i => (i.name+(i.sci||'')+(i.habitat||'')+(i.behavior||'')+(i.desc||'')+(Array.isArray(i.steps)?i.steps.join(' '):'')+(Array.isArray(i.uses)?i.uses.join(' '):'')).toLowerCase().includes(q));
+      this.render(items);
+    },
+    filter(cat, btn) {
+      this.currentFilter = cat;
+      document.querySelectorAll('.wiki-cats button').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      this.search(document.getElementById('wiki-search-input').value);
+    },
+    openCategory(cat) {
+      App.setTab('wiki');
+      document.querySelectorAll('.wiki-cats button').forEach(b => b.classList.remove('active'));
+      const btn = Array.from(document.querySelectorAll('.wiki-cats button')).find(b => b.textContent.toLowerCase().includes(cat==='danger'?'danger':cat==='husbandry'?'animals care':cat));
+      if (btn) btn.classList.add('active');
+      this.currentFilter = cat;
+      document.getElementById('wiki-search-input').value = '';
+      this.search('');
+    }
+  },
+
+  map: {
+    initDone: false,
+    leaflet: null,
+    init() {
+      if (this.initDone) return;
+      const link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+      document.head.appendChild(link);
+      const script = document.createElement('script');
+      script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+      script.onload = () => { App.map.setup(); App.map.initDone = true; };
+      document.head.appendChild(script);
+    },
+    setup() {
+      const container = document.getElementById('map-container');
+      if (!container || !window.L) return;
+      App.map.leaflet = L.map(container).setView([40.7128, -74.006], 13);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OSM', maxZoom: 18, crossOrigin: true }).addTo(App.map.leaflet);
+      App.map.leaflet.on('locationfound', e => {
+        L.circleMarker(e.latlng, {radius: 8, color: 'var(--accent)', fillColor: 'var(--accent)', fillOpacity: 0.3}).addTo(App.map.leaflet);
+        App.map.leaflet.setView(e.latlng, 16);
+      });
+      App.map.leaflet.on('click', e => {
+        App.map.clickLatLng = e.latlng;
+        const panel = document.getElementById('map-panel');
+        if (panel) panel.classList.remove('hidden');
+        const info = document.getElementById('map-info');
+        if (info) info.innerHTML = '<p>Lat: ' + e.latlng.lat.toFixed(5) + ', Lng: ' + e.latlng.lng.toFixed(5) + '</p><button class="btn primary mt-1" onclick="App.map.addWaypointAt(' + e.latlng.lat + ',' + e.latlng.lng + ')">Drop Waypoint Here</button> <button class="btn mt-1" onclick="App.map.setTarget(' + e.latlng.lat + ',' + e.latlng.lng + ')">Navigate Here</button>';
+      });
+    },
+    locate() { if (App.map.leaflet) App.map.leaflet.locate({setView: true, maxZoom: 16}); },
+    addWaypoint() { if (App.map.leaflet) { const c = App.map.leaflet.getCenter(); App.map.addWaypointAt(c.lat, c.lng); } },
+    addWaypointAt(lat, lng) {
+      if (!App.map.leaflet || !window.L) return;
+      const marker = L.marker([lat, lng]).addTo(App.map.leaflet);
+      const wp = {lat, lng, marker, id: Date.now()};
+      App.waypoints.push(wp);
+      marker.bindPopup('Waypoint<br><button onclick="App.map.navigateTo(' + wp.id + ')">Navigate</button> <button onclick="App.map.removeWaypoint(' + wp.id + ')">Delete</button>');
+      marker.openPopup();
+    },
+    removeWaypoint(id) {
+      const idx = App.waypoints.findIndex(w => w.id === id);
+      if (idx > -1 && App.map.leaflet) { App.map.leaflet.removeLayer(App.waypoints[idx].marker); App.waypoints.splice(idx, 1); }
+    },
+    closePanel() {
+      const panel = document.getElementById('map-panel');
+      if (panel) panel.classList.add('hidden');
+      App.map.stopNavWatch();
+    },
+    navWatch: null,
+    stopNavWatch() {
+      if (App.map.navWatch) { navigator.geolocation.clearWatch(App.map.navWatch); App.map.navWatch = null; }
+      if (App.map.targetLine && App.map.leaflet) { App.map.leaflet.removeLayer(App.map.targetLine); App.map.targetLine = null; }
+      if (App.map.targetMarker && App.map.leaflet) { App.map.leaflet.removeLayer(App.map.targetMarker); App.map.targetMarker = null; }
+      App.map.target = null;
+    },
+    updateNavInfo(fromLat, fromLng, toLat, toLng) {
+      if (App.map.targetLine && App.map.leaflet) App.map.leaflet.removeLayer(App.map.targetLine);
+      if (App.map.leaflet && window.L) {
+        App.map.targetLine = L.polyline([[fromLat, fromLng], [toLat, toLng]], {color: '#00e676', dashArray: '6,10', weight: 3}).addTo(App.map.leaflet);
+      }
+      const dist = App.map.haversine(fromLat, fromLng, toLat, toLng);
+      const brng = App.map.bearing(fromLat, fromLng, toLat, toLng);
+      const distText = dist < 1 ? (dist * 1000).toFixed(0) + ' m' : dist.toFixed(2) + ' km';
+      const info = document.getElementById('map-info');
+      if (info) info.innerHTML =
+        '<p style="margin:0 0 6px"><strong>Target:</strong> ' + toLat.toFixed(5) + ', ' + toLng.toFixed(5) + '</p>' +
+        '<div style="display:flex;gap:12px;margin-bottom:8px">' +
+          '<div><div style="font-size:1.4rem;font-weight:700;color:var(--accent)">' + distText + '</div><div style="font-size:.7rem;color:var(--text2)">distance</div></div>' +
+          '<div><div style="font-size:1.4rem;font-weight:700;color:var(--accent)">' + Math.round(brng) + '° ' + App.map.bearingText(brng) + '</div><div style="font-size:.7rem;color:var(--text2)">bearing</div></div>' +
+        '</div>' +
+        '<p style="font-size:.8rem;color:var(--text2);margin:0">Head ' + App.map.bearingText(brng) + '. Updates as you move.</p>' +
+        '<button class="btn mt-1" style="font-size:.75rem;padding:6px 12px" onclick="App.map.stopNavWatch();document.getElementById(\'map-panel\').classList.add(\'hidden\')">Stop Navigation</button>';
+    },
+    setTarget(lat, lng) {
+      App.map.stopNavWatch();
+      App.map.target = {lat, lng};
+      if (App.map.leaflet && window.L) {
+        App.map.targetMarker = L.circleMarker([lat, lng], {radius: 10, color: '#ff5252', fillColor: '#ff5252', fillOpacity: 0.5, weight: 2}).addTo(App.map.leaflet);
+      }
+      const panel = document.getElementById('map-panel');
+      if (panel) panel.classList.remove('hidden');
+      if (!navigator.geolocation) {
+        const info = document.getElementById('map-info');
+        if (info) info.innerHTML = '<p style="color:var(--danger)">GPS not available on this device.</p>';
+        return;
+      }
+      const info = document.getElementById('map-info');
+      if (info) info.innerHTML = '<p style="color:var(--text2)">Getting GPS position...</p>';
+      App.map.navWatch = navigator.geolocation.watchPosition(pos => {
+        const fromLat = pos.coords.latitude;
+        const fromLng = pos.coords.longitude;
+        if (App.map.leaflet && window.L) {
+          if (App.map.posMarker) App.map.leaflet.removeLayer(App.map.posMarker);
+          App.map.posMarker = L.circleMarker([fromLat, fromLng], {radius: 8, color: '#00e676', fillColor: '#00e676', fillOpacity: 0.4, weight: 2}).addTo(App.map.leaflet);
+        }
+        App.map.updateNavInfo(fromLat, fromLng, lat, lng);
+      }, err => {
+        const info = document.getElementById('map-info');
+        let msg = 'GPS error.';
+        if (err.code === 1) msg = 'GPS permission denied. Enable location access.';
+        else if (err.code === 2) msg = 'GPS position unavailable. Move to open sky.';
+        else if (err.code === 3) msg = 'GPS timed out. Try again outside.';
+        if (info) info.innerHTML = '<p style="color:var(--danger)">' + msg + '</p><p style="font-size:.8rem;color:var(--text2);margin-top:4px">Target: ' + lat.toFixed(5) + ', ' + lng.toFixed(5) + '</p>';
+      }, {enableHighAccuracy: true, maximumAge: 5000, timeout: 15000});
+    },
+    navigateTo(id) { const wp = App.waypoints.find(w => w.id === id); if (wp) App.map.setTarget(wp.lat, wp.lng); },
+    haversine(lat1, lon1, lat2, lon2) {
+      const R = 6371; const dLat = (lat2-lat1)*Math.PI/180; const dLon = (lon2-lon1)*Math.PI/180;
+      const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)**2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+    },
+    bearing(lat1, lon1, lat2, lon2) {
+      const y = Math.sin((lon2-lon1)*Math.PI/180) * Math.cos(lat2*Math.PI/180);
+      const x = Math.cos(lat1*Math.PI/180)*Math.sin(lat2*Math.PI/180) - Math.sin(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.cos((lon2-lon1)*Math.PI/180);
+      let brng = Math.atan2(y, x) * 180 / Math.PI;
+      return (brng + 360) % 360;
+    },
+    bearingText(deg) { const dirs = ['N','NE','E','SE','S','SW','W','NW']; return dirs[Math.round(deg/45)%8]; },
+    toggleTrack() {
+      if (App.tracking) {
+        App.tracking = false;
+        if (App.trackWatch) navigator.geolocation.clearWatch(App.trackWatch);
+        alert('Track recording stopped. Length: ' + App.trackCoords.length + ' points.');
+      } else {
+        App.tracking = true; App.trackCoords = [];
+        if (App.trackLine && App.map.leaflet) App.map.leaflet.removeLayer(App.trackLine);
+        App.trackWatch = navigator.geolocation.watchPosition(pos => {
+          const ll = [pos.coords.latitude, pos.coords.longitude];
+          App.trackCoords.push(ll);
+          if (App.trackLine && App.map.leaflet) App.map.leaflet.removeLayer(App.trackLine);
+          if (App.map.leaflet && window.L) App.trackLine = L.polyline(App.trackCoords, {color: 'var(--info)', weight: 4}).addTo(App.map.leaflet);
+        }, ()=>{}, {enableHighAccuracy:true});
+      }
+    },
+    clearCachePrompt() { alert('To cache map tiles for offline use: simply browse your area while online. The Service Worker automatically stores visited tiles. Pan and zoom around your region before going offline.'); }
+  },
+
+  tools: {
+    compassListening: false,
+    init() {
+      if (window.DeviceMotionEvent) {
+        window.addEventListener('devicemotion', e => App.level.update(e), true);
+      }
+    },
+    show(name) {
+      const menu = document.getElementById('tools-menu');
+      if (menu) menu.style.display = name === 'menu' ? 'grid' : 'none';
+      document.querySelectorAll('.tool-panel').forEach(p => p.classList.remove('active'));
+      if (name !== 'menu') { const p = document.getElementById('tool-' + name); if (p) p.classList.add('active'); }
+      if (name === 'compass') App.compass.onOpen();
+      // Cleanup listeners when leaving tools to prevent leaks
+      if (name === 'menu') {
+        App.compass.detachListeners();
+        if (App.stepping) App.steps.start(); // stops if running
+      }
+    }
+  },
+
+  compass: {
+    onOpen() {
+      const enableBox = document.getElementById('compass-enable-box');
+      if (App.tools.compassListening) { if (enableBox) enableBox.style.display='none'; return; }
+      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+        if (enableBox) enableBox.style.display = 'block';
+      } else {
+        App.compass.attachListeners();
+      }
+    },
+    async requestPermission() {
+      try {
+        const perm = await DeviceOrientationEvent.requestPermission();
+        if (perm === 'granted') {
+          App.compass.attachListeners();
+          const enableBox = document.getElementById('compass-enable-box');
+          if (enableBox) enableBox.style.display = 'none';
+        } else {
+          alert('Compass permission denied. Check device settings.');
+        }
+      } catch(e) {
+        App.compass.attachListeners();
+        const enableBox = document.getElementById('compass-enable-box');
+        if (enableBox) enableBox.style.display = 'none';
+      }
+    },
+    attachListeners() {
+      if (App.tools.compassListening) return;
+      App.tools.compassListening = true;
+      if (!App.compass._boundUpdate) App.compass._boundUpdate = App.compass.update.bind(App.compass);
+      window.addEventListener('deviceorientationabsolute', App.compass._boundUpdate, true);
+      window.addEventListener('deviceorientation', App.compass._boundUpdate, true);
+    },
+    detachListeners() {
+      if (!App.tools.compassListening) return;
+      App.tools.compassListening = false;
+      window.removeEventListener('deviceorientationabsolute', App.compass._boundUpdate, true);
+      window.removeEventListener('deviceorientation', App.compass._boundUpdate, true);
+    },
+    _boundUpdate: null,
+    update(e) {
+      let heading = 0;
+      if (e.webkitCompassHeading !== undefined && e.webkitCompassHeading !== null) {
+        heading = e.webkitCompassHeading;
+      } else if (e.absolute && e.alpha !== null) {
+        heading = 360 - e.alpha;
+      } else if (e.alpha !== null) {
+        heading = 360 - e.alpha;
+      } else { return; }
+      heading = (heading + 360) % 360;
+      const needle = document.getElementById('compass-needle');
+      const deg = document.getElementById('compass-deg');
+      const dir = document.getElementById('compass-dir');
+      if (!needle) return;
+      needle.style.transform = 'translate(-50%, -100%) rotate(' + heading + 'deg)';
+      if (deg) deg.textContent = Math.round(heading) + '°';
+      if (dir) dir.textContent = ['N','NE','E','SE','S','SW','W','NW'][Math.round(heading/45)%8];
+    }
+  },
+
+  level: {
+    update(e) {
+      const acc = e.accelerationIncludingGravity;
+      if (!acc) return;
+      const dot = document.getElementById('level-dot');
+      const text = document.getElementById('level-text');
+      if (!dot) return;
+      const x = acc.x || 0; const y = acc.y || 0;
+      const maxTilt = 10;
+      const moveX = Math.max(-90, Math.min(90, (x / maxTilt) * 90));
+      const moveY = Math.max(-90, Math.min(90, (y / maxTilt) * 90));
+      dot.style.transform = 'translate(calc(-50% + ' + moveX + 'px), calc(-50% + ' + moveY + 'px))';
+      const level = Math.abs(x) < 1 && Math.abs(y) < 1;
+      dot.style.background = level ? 'var(--accent)' : 'var(--warning)';
+      if (text) { text.textContent = level ? 'LEVEL OK' : 'X:' + x.toFixed(1) + ' Y:' + y.toFixed(1); text.style.color = level ? 'var(--accent)' : 'var(--warning)'; }
+    }
+  },
+
+  steps: {
+    init() {
+      const saved = localStorage.getItem('survival_steps');
+      if (saved) { const d = JSON.parse(saved); App.stepCount = d.count || 0; }
+      App.steps.render();
+    },
+    start() {
+      if (App.stepping) {
+        App.stepping = false;
+        const btn = document.getElementById('btn-step-start');
+        if (btn) btn.textContent = 'Start';
+        if (App.stepWatch) { window.removeEventListener('devicemotion', App.stepWatch); App.stepWatch = null; }
+        App.steps.save();
+      } else {
+        App.stepping = true; App.stepStartTime = Date.now();
+        const btn = document.getElementById('btn-step-start');
+        if (btn) btn.textContent = 'Stop';
+        App.stepWatch = e => {
+          const acc = e.accelerationIncludingGravity;
+          if (!acc) return;
+          const total = Math.sqrt(acc.x**2 + acc.y**2 + acc.z**2);
+          if (App.stepLastAcc < 10.5 && total > 11.5) { App.stepCount++; App.steps.render(); }
+          App.stepLastAcc = total;
+        };
+        window.addEventListener('devicemotion', App.stepWatch, true);
+      }
+    },
+    render() {
+      const count = document.getElementById('step-count');
+      const km = document.getElementById('step-km');
+      const cal = document.getElementById('step-cal');
+      const time = document.getElementById('step-time');
+      if (count) count.textContent = App.stepCount;
+      if (km) km.textContent = (App.stepCount * 0.000762).toFixed(2);
+      if (cal) cal.textContent = Math.round(App.stepCount * 0.04);
+      if (time && App.stepStartTime && App.stepping) {
+        const sec = Math.floor((Date.now() - App.stepStartTime)/1000);
+        time.textContent = Math.floor(sec/60) + ':' + (sec%60).toString().padStart(2,'0');
+      }
+    },
+    reset() { App.stepCount = 0; App.stepStartTime = null; App.steps.render(); App.steps.save(); },
+    save() { localStorage.setItem('survival_steps', JSON.stringify({count: App.stepCount, date: new Date().toDateString()})); }
+  },
+
+  sos: {
+    active: false,
+    _coordsStr: null,
+    toggle() {
+      App.sos.active = !App.sos.active;
+      const screen = document.getElementById('sos-screen');
+      const btn = document.getElementById('btn-sos');
+      if (screen) screen.style.display = App.sos.active ? 'block' : 'none';
+      if (btn) btn.textContent = App.sos.active ? 'DEACTIVATE SOS' : 'ACTIVATE SOS FLASH';
+    },
+    getCoords() {
+      const box = document.getElementById('sos-gps-box');
+      if (!box) return;
+      box.textContent = 'Getting location...';
+      if (!navigator.geolocation) { box.textContent = 'GPS not available on this device.'; return; }
+      navigator.geolocation.getCurrentPosition(pos => {
+        const lat = pos.coords.latitude.toFixed(6);
+        const lon = pos.coords.longitude.toFixed(6);
+        const acc = Math.round(pos.coords.accuracy);
+        const str = lat + ', ' + lon;
+        App.sos._coordsStr = str;
+        box.innerHTML = '<strong>' + str + '</strong><br><span style="font-size:.7rem;color:var(--text2)">Accuracy: ±' + acc + 'm | ' + new Date().toLocaleTimeString() + '</span>';
+      }, err => {
+        box.textContent = 'Location denied or unavailable. Enable GPS in settings.';
+      }, {enableHighAccuracy: true, timeout: 15000});
+    },
+    whistle() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const playTone = (startTime, freq, duration) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.frequency.value = freq;
+          gain.gain.setValueAtTime(0.5, startTime);
+          gain.gain.exponentialRampToValueAtTime(0.01, startTime + duration);
+          osc.start(startTime); osc.stop(startTime + duration);
+        };
+        playTone(ctx.currentTime, 880, 0.9);
+        playTone(ctx.currentTime + 1.2, 880, 0.9);
+        playTone(ctx.currentTime + 2.4, 880, 0.9);
+      } catch(e) { alert('Audio beacon requires device audio capability.'); }
+    }
+  },
+
+  notes: {
+    save() {
+      const val = document.getElementById('notes-area');
+      const status = document.getElementById('notes-status');
+      if (val) localStorage.setItem('survival_notes', val.value);
+      if (status) { status.textContent = '✓ Notes saved to device.'; setTimeout(() => status.textContent = '', 2500); }
+    },
+    loadTemplate() {
+      const area = document.getElementById('notes-area');
+      if (!area) return;
+      if (area.value && !confirm('This will replace your current notes with the template. Continue?')) return;
+      area.value = `=== EMERGENCY PERSONAL INFO ===
+Date/Time: ${new Date().toLocaleString()}
+
+Full Name: 
+Date of Birth: 
+Blood Type: 
+Allergies: 
+Current Medications: 
+Medical Conditions: 
+
+ICE (In Case of Emergency):
+  Contact 1: 
+  Contact 2: 
+
+=== LAST KNOWN LOCATION ===
+GPS Coordinates: 
+Description: 
+Nearest Town/Road: 
+Vehicle Location: 
+Planned Route: 
+
+=== SITUATION ===
+Nature of Emergency: 
+Number of People in Group: 
+Injuries/Medical Issues: 
+
+=== RESOURCES ===
+Food Supply (days): 
+Water Supply (days): 
+Shelter: 
+Signaling Devices: 
+
+=== WAYPOINTS ===
+Water Source: 
+Camp Location: 
+High Ground / Signal Point: 
+
+=== OBSERVATIONS ===
+`;
+      const status = document.getElementById('notes-status');
+      if (status) { status.textContent = '✓ Template loaded. Fill in your details.'; setTimeout(() => status.textContent = '', 3000); }
+    },
+    copyCoords() {
+      const area = document.getElementById('notes-area');
+      if (!area) return;
+      const status = document.getElementById('notes-status');
+      if (!navigator.geolocation) { if (status) status.textContent = 'GPS not available.'; return; }
+      if (status) status.textContent = 'Getting GPS...';
+      navigator.geolocation.getCurrentPosition(pos => {
+        const lat = pos.coords.latitude.toFixed(6);
+        const lon = pos.coords.longitude.toFixed(6);
+        const acc = Math.round(pos.coords.accuracy);
+        const stamp = new Date().toLocaleString();
+        const coordStr = '\nGPS [' + stamp + ']: ' + lat + ', ' + lon + ' (±' + acc + 'm)\n';
+        const curPos = area.selectionStart || area.value.length;
+        area.value = area.value.slice(0, curPos) + coordStr + area.value.slice(curPos);
+        App.notes.save();
+        if (status) { status.textContent = '✓ GPS pasted and saved.'; setTimeout(() => status.textContent = '', 2500); }
+      }, () => {
+        if (status) { status.textContent = 'GPS denied — enable location in settings.'; setTimeout(() => status.textContent = '', 3000); }
+      }, {enableHighAccuracy: true, timeout: 12000});
+    }
+  }
+};
+
+document.addEventListener('DOMContentLoaded', () => {
+  const saved = localStorage.getItem('survival_notes');
+  if (saved) { const el = document.getElementById('notes-area'); if (el) el.value = saved; }
+  App.init();
+});
+</script>
+
+<script>
+// Event delegation for expandable wiki cards (fixes unescaped quote bug)
+document.addEventListener('click', function(e) {
+  const card = e.target.closest('.wiki-item[data-expandable="1"]');
+  if (card) { card.classList.toggle('expanded'); }
+});
+</script>
+</body>
+</html>
